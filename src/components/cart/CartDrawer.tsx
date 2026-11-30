@@ -24,7 +24,11 @@ import {
   maxRedeemable,
   POINT_VALUE_INR,
 } from "@/lib/mock-data/loyalty";
-import { formatINR } from "@/lib/utils";
+import {
+  activeTierSpec,
+  useMembership,
+} from "@/lib/membership/store";
+import { formatINR, formatSize } from "@/lib/utils";
 
 type View = "cart" | "coupons";
 
@@ -100,21 +104,39 @@ export function CartDrawer() {
     .filter((i) => i.mode === "rent")
     .reduce((sum, i) => sum + (i.product.rentalDeposit ?? 0) * i.quantity, 0);
 
+  // SOW B04 — benefits engine. Rental fees get the tier discount; the free
+  // deposit and buy items aren't affected.
+  const { membership } = useMembership();
+  const memberSpec = activeTierSpec(membership);
+  const rentFeesSubtotal = detailedItems
+    .filter((i) => i.mode === "rent")
+    .reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const memberDiscount = memberSpec
+    ? Math.round((rentFeesSubtotal * memberSpec.rentalDiscountPct) / 100)
+    : 0;
+
   const activeCoupon = coupons.find((c) => c.code === appliedCoupon) ?? null;
-  const discount = activeCoupon ? calculateDiscount(activeCoupon, subtotal) : 0;
+  // Coupon runs on the subtotal AFTER the member discount so we don't stack
+  // the same ₹ against the same rupee twice.
+  const discount = activeCoupon
+    ? calculateDiscount(activeCoupon, subtotal - memberDiscount)
+    : 0;
 
   // Loyalty points (SOW R04) — redeemable up to the cap, capped again against
-  // whatever is left after the coupon so we never go below the floor.
+  // whatever is left after member discount + coupon so we never go below the floor.
   const balance = pointsBalance();
-  const maxPts = maxRedeemable(balance, subtotal);
+  const subtotalAfterBenefits = Math.max(0, subtotal - memberDiscount - discount);
+  const maxPts = maxRedeemable(balance, subtotalAfterBenefits);
   const pointsApplied = Math.min(pointsRedeemed, maxPts);
   const pointsValue = Math.min(
     pointsApplied * POINT_VALUE_INR,
-    Math.max(0, subtotal - discount),
+    subtotalAfterBenefits,
   );
 
-  const estimatedTotal = subtotal - discount - pointsValue + rentDeposits;
-  const totalSavings = discountOnMrp + discount + pointsValue;
+  const estimatedTotal =
+    subtotal - memberDiscount - discount - pointsValue + rentDeposits;
+  const totalSavings =
+    discountOnMrp + memberDiscount + discount + pointsValue;
 
   if (!drawerOpen) return null;
 
@@ -138,6 +160,9 @@ export function CartDrawer() {
             discountOnMrp={discountOnMrp}
             subtotal={subtotal}
             discount={discount}
+            memberDiscount={memberDiscount}
+            memberTierName={memberSpec?.name ?? null}
+            memberDiscountPct={memberSpec?.rentalDiscountPct ?? 0}
             rentDeposits={rentDeposits}
             estimatedTotal={estimatedTotal}
             totalSavings={totalSavings}
@@ -191,6 +216,9 @@ function CartView({
   discountOnMrp,
   subtotal,
   discount,
+  memberDiscount,
+  memberTierName,
+  memberDiscountPct,
   rentDeposits,
   estimatedTotal,
   totalSavings,
@@ -214,6 +242,9 @@ function CartView({
   discountOnMrp: number;
   subtotal: number;
   discount: number;
+  memberDiscount: number;
+  memberTierName: string | null;
+  memberDiscountPct: number;
   rentDeposits: number;
   estimatedTotal: number;
   totalSavings: number;
@@ -468,6 +499,19 @@ function CartView({
                   <dt className="text-ink-muted">Subtotal</dt>
                   <dd className="text-ink">{formatINR(subtotal)}</dd>
                 </div>
+                {memberDiscount > 0 && memberTierName && (
+                  <div className="flex justify-between">
+                    <dt className="text-ink-muted">
+                      {memberTierName} member ({memberDiscountPct}% off rentals)
+                    </dt>
+                    <dd
+                      className="font-semibold"
+                      style={{ color: "var(--color-success)" }}
+                    >
+                      − {formatINR(memberDiscount)}
+                    </dd>
+                  </div>
+                )}
                 {discount > 0 && (
                   <div className="flex justify-between">
                     <dt className="text-ink-muted">
@@ -665,7 +709,7 @@ function CartLineItem({
         </div>
 
         <p className="mt-1 text-xs text-ink-muted">
-          Size: <span className="font-medium text-ink">{item.size}</span>
+          Size: <span className="font-medium text-ink">{formatSize(item.size)}</span>
           {item.mode === "rent" && item.rentalDuration && (
             <>
               {" · "}

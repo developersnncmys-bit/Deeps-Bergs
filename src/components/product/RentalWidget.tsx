@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { TbSparkles } from "react-icons/tb";
 import type { Product } from "@/lib/types";
-import { formatINR } from "@/lib/utils";
+import { formatINR, formatSize } from "@/lib/utils";
 import { ReserveInAdvanceModal } from "@/components/rent/RentCatalog";
 import { SizeGuideModal } from "@/components/product/SizeGuideModal";
 import { useCart } from "@/lib/cart/CartContext";
+import { applyRentalDiscount, useMembership } from "@/lib/membership/store";
 
 /**
  * SOW C05 — Rental engine (CUSTOMER surface).
@@ -127,7 +129,7 @@ export function RentalWidget({ product }: { product: Product }) {
                         : "border-ink text-ink hover:bg-ink hover:text-white"
                   }`}
                 >
-                  {s}
+                  {formatSize(s)}
                 </button>
               );
             })}
@@ -185,33 +187,15 @@ export function RentalWidget({ product }: { product: Product }) {
         </button>
       </div>
 
-      {/* Summary */}
-      <dl className="mt-6 space-y-2 border-t border-line pt-4 text-sm">
-        <div className="flex justify-between">
-          <dt className="text-ink-muted">Rental charge</dt>
-          <dd className="font-semibold text-ink">{formatINR(rentalCharge)}</dd>
-        </div>
-        <div className="flex justify-between">
-          <dt className="text-ink-muted">Refundable deposit</dt>
-          <dd className="font-semibold text-ink">{formatINR(deposit)}</dd>
-        </div>
-        <div className="flex justify-between border-t border-line pt-2">
-          <dt className="text-ink-muted">You pay today</dt>
-          <dd className="font-semibold text-ink">
-            {formatINR(rentalCharge + deposit)}
-          </dd>
-        </div>
-        <div className="flex justify-between text-xs text-ink-muted">
-          <dt>Return by</dt>
-          <dd>{fmt(returnDate)}</dd>
-        </div>
-        {bufferDays > 0 && (
-          <div className="flex justify-between text-[11px] text-ink-subtle">
-            <dt>Next bookable after</dt>
-            <dd>{fmt(nextBookingAvailable)} · {bufferDays}-day buffer</dd>
-          </div>
-        )}
-      </dl>
+      {/* Summary — membership discount applied on the rental fee (B04) */}
+      <MembershipAwareSummary
+        rentalCharge={rentalCharge}
+        deposit={deposit}
+        returnDate={returnDate}
+        bufferDays={bufferDays}
+        nextBookingAvailable={nextBookingAvailable}
+        fmt={fmt}
+      />
 
       <button
         type="button"
@@ -260,5 +244,95 @@ export function RentalWidget({ product }: { product: Product }) {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Rental summary that applies the member's tier discount on the rental fee
+ * (SOW B04 — "Benefits engine applied at checkout"). Non-members see the
+ * standard breakdown; members see a highlighted discount row + saved amount.
+ */
+function MembershipAwareSummary({
+  rentalCharge,
+  deposit,
+  returnDate,
+  bufferDays,
+  nextBookingAvailable,
+  fmt,
+}: {
+  rentalCharge: number;
+  deposit: number;
+  returnDate: Date;
+  bufferDays: number;
+  nextBookingAvailable: Date;
+  fmt: (d: Date) => string;
+}) {
+  const { membership } = useMembership();
+  const { net, saved, pct, spec } = applyRentalDiscount(rentalCharge, membership);
+
+  return (
+    <dl className="mt-6 space-y-2 border-t border-line pt-4 text-sm">
+      <div className="flex justify-between">
+        <dt className="text-ink-muted">Rental charge</dt>
+        <dd className="text-right">
+          {saved > 0 ? (
+            <>
+              <span className="font-semibold text-ink">{formatINR(net)}</span>{" "}
+              <span className="text-xs text-ink-subtle line-through">
+                {formatINR(rentalCharge)}
+              </span>
+            </>
+          ) : (
+            <span className="font-semibold text-ink">{formatINR(rentalCharge)}</span>
+          )}
+        </dd>
+      </div>
+
+      {saved > 0 && spec && (
+        <div className="flex justify-between text-xs">
+          <dt className="inline-flex items-center gap-1 text-brand-dark">
+            <TbSparkles size={12} />
+            {spec.name} member — {pct}% off
+          </dt>
+          <dd className="font-semibold text-brand-dark">−{formatINR(saved)}</dd>
+        </div>
+      )}
+
+      <div className="flex justify-between">
+        <dt className="text-ink-muted">Refundable deposit</dt>
+        <dd className="font-semibold text-ink">{formatINR(deposit)}</dd>
+      </div>
+
+      <div className="flex justify-between border-t border-line pt-2">
+        <dt className="text-ink-muted">You pay today</dt>
+        <dd className="font-semibold text-ink">{formatINR(net + deposit)}</dd>
+      </div>
+
+      <div className="flex justify-between text-xs text-ink-muted">
+        <dt>Return by</dt>
+        <dd>{fmt(returnDate)}</dd>
+      </div>
+      {bufferDays > 0 && (
+        <div className="flex justify-between text-[11px] text-ink-subtle">
+          <dt>Next bookable after</dt>
+          <dd>
+            {fmt(nextBookingAvailable)} · {bufferDays}-day buffer
+          </dd>
+        </div>
+      )}
+
+      {!membership && (
+        <p className="mt-2 flex items-center gap-1.5 border-t border-line pt-3 text-xs text-ink-muted">
+          <TbSparkles size={12} className="text-brand-dark" />
+          Members save 10–30% on every rental.{" "}
+          <a
+            href="/membership"
+            className="font-semibold text-ink underline-offset-4 hover:underline"
+          >
+            See plans
+          </a>
+        </p>
+      )}
+    </dl>
   );
 }

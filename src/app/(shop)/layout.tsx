@@ -8,6 +8,7 @@ import { AuthModal } from "@/components/account/AuthModal";
 import { CartProvider } from "@/lib/cart/CartContext";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { WishlistProvider } from "@/lib/wishlist/WishlistContext";
+import { AttributionListener } from "@/components/creators/AttributionListener";
 
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -16,6 +17,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
         <MenuProvider>
           <AnnouncementBar />
           <TopNav />
+          <AttributionListener />
           <main className="flex-1">{children}</main>
           <Footer />
           <MenuDrawer />

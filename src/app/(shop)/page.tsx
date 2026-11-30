@@ -13,6 +13,7 @@ import { ChapterCreatorProgram } from "@/components/home/ChapterCreatorProgram";
 import { ChapterStory } from "@/components/home/ChapterStory";
 import { ChapterMembership } from "@/components/home/ChapterMembership";
 import { AiFeaturesStrip } from "@/components/home/AiFeaturesStrip";
+import { RecentlyViewedStrip } from "@/components/home/RecentlyViewedStrip";
 import { SectionIndex, type ChapterEntry } from "@/components/home/SectionIndex";
 import { InView } from "@/components/home/InView";
 
@@ -53,6 +54,11 @@ export default function HomePage() {
       </div>
       <InView>
         <NewArrivalsCarousel />
+      </InView>
+      {/* SOW A07 — Recently viewed recommendation strip. Renders nothing until
+          the user has viewed at least one product. */}
+      <InView>
+        <RecentlyViewedStrip />
       </InView>
       {/* Pinned scroll story — intentionally NOT wrapped in InView,
           because InView uses translate which breaks position: sticky inside. */}

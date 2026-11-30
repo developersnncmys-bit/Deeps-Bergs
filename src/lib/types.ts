@@ -83,13 +83,27 @@ export interface Collection {
   productIds: string[];
 }
 
+// Each entry in a look pins a product to one commerce mode. SOW B01 — "Looks
+// can mix rental and purchase items" — means the composition mixes the two,
+// not that the customer picks per piece. The admin's look builder decides
+// whether this specific piece in this specific look is a rental or a buy.
+export interface LookItem {
+  productId: string;
+  mode: "buy" | "rent";
+}
+
 export interface Look {
   id: string;
   slug: string;
   name: string;
   coverImage: string;
   sectionId: SectionId;
+  // Legacy — a flat product id list. New looks should populate `items` below;
+  // keep this around for counts + older consumers.
   productIds: string[];
+  // Authoritative item list with per-item buy/rent mode. If unset, fall back
+  // to `productIds` with each product's default mode.
+  items?: LookItem[];
   tags?: string[];
 }
 
@@ -149,6 +163,12 @@ export interface Order {
   total: number;
   timeline: OrderEvent[];
   tracking?: { courier: string; awb: string; url?: string };
+  attribution?: OrderAttribution;
+  // SOW R04 — audit fields so the ledger can reconcile earn/redeem back to
+  // a specific order and reverse both on cancellation.
+  pointsEarned?: number;
+  pointsRedeemed?: number;
+  referralCodeUsed?: string;
 }
 
 export type MembershipTier = "silver" | "gold" | "platinum";
@@ -180,4 +200,24 @@ export interface Creator {
   cover: string;
   video?: string;
   productIds: string[];
+  // SOW B03 — Creator Commerce. Storefront + payout fields.
+  tagline?: string;
+  since?: number; // year joined
+  instagram?: string;
+  followers?: string; // display string e.g. "48.2k"
+  // Admin-set in the real system; mocked here per creator.
+  code: string; // unique discount code
+  commissionRate: number; // percentage (e.g. 12 means 12%)
+}
+
+/**
+ * SOW B03 — last-click attribution. When a shopper lands on any page via
+ * ?ref=<handle>, we persist the handle and (optional) discount code to
+ * localStorage; checkout attaches it to the Order so the creator dashboard
+ * can reconcile commission later.
+ */
+export interface OrderAttribution {
+  creatorHandle: string;
+  code?: string;
+  capturedAt: string; // ISO — last-click window starts here
 }

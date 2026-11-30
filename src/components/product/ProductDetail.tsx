@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   TbHeart,
   TbHeartFilled,
   TbShare3,
   TbHanger2,
+  TbRotate360,
   TbTruckDelivery,
   TbTag,
   TbShieldCheck,
@@ -20,27 +22,65 @@ import {
   TbChevronRight,
 } from "react-icons/tb";
 import type { Product, Category } from "@/lib/types";
-import { formatINR } from "@/lib/utils";
+import { formatINR, formatSize } from "@/lib/utils";
 import { RentalWidget } from "@/components/product/RentalWidget";
 import { SizeGuideModal } from "@/components/product/SizeGuideModal";
+import { ThreeSixtyVideoModal } from "@/components/product/ThreeSixtyVideoModal";
+import { TryOnModal } from "@/components/product/TryOnModal";
 import { useCart } from "@/lib/cart/CartContext";
 import { useWishlist } from "@/lib/wishlist/WishlistContext";
+import { RecommendationStrip } from "@/components/recommendations/RecommendationStrip";
+import {
+  getCompleteTheLook,
+  getFrequentlyTogether,
+  getSimilar,
+  trackViewed,
+} from "@/lib/recommendations/engine";
 
-export function ProductDetail({
-  product,
-  category,
-  similar = [],
-}: {
+export function ProductDetail(props: {
   product: Product;
   category: Category | null;
   similar?: Product[];
 }) {
+  // useSearchParams needs a Suspense boundary during static prerender.
+  return (
+    <Suspense fallback={<ProductDetailInner {...props} forceRent={false} />}>
+      <ProductDetailWithParams {...props} />
+    </Suspense>
+  );
+}
+
+function ProductDetailWithParams(props: {
+  product: Product;
+  category: Category | null;
+  similar?: Product[];
+}) {
+  const searchParams = useSearchParams();
+  // When the user arrives from the /rent catalogue we pass ?mode=rent so the
+  // product page shows only the rent flow — no Buy tab, no purchase CTAs.
+  const forceRent = searchParams.get("mode") === "rent";
+  return <ProductDetailInner {...props} forceRent={forceRent} />;
+}
+
+function ProductDetailInner({
+  product,
+  category,
+  similar = [],
+  forceRent,
+}: {
+  product: Product;
+  category: Category | null;
+  similar?: Product[];
+  forceRent: boolean;
+}) {
   const [activeImage, setActiveImage] = useState(0);
   const [activeSize, setActiveSize] = useState<string | null>(null);
+  const [tryOnOpen, setTryOnOpen] = useState(false);
   const [tab, setTab] = useState<"buy" | "rent">(
-    product.mode === "rent" ? "rent" : "buy",
+    forceRent || product.mode === "rent" ? "rent" : "buy",
   );
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
   const { addItem, openDrawer } = useCart();
   const { has: isWishlisted, toggle: toggleWishlist } = useWishlist();
   const liked = isWishlisted(product.id);
@@ -81,7 +121,9 @@ export function ProductDetail({
     faqs: false,
   });
 
-  const canBuy = product.mode === "buy" || product.mode === "both";
+  // When the page is in forced-rent mode, hide the Buy flow entirely even if
+  // the product technically supports buying — rent URLs must be rent-only.
+  const canBuy = !forceRent && (product.mode === "buy" || product.mode === "both");
   const canRent = product.mode === "rent" || product.mode === "both";
   const sizes = Array.from(new Set(product.variants.map((v) => v.size)));
   const hasDiscount =
@@ -101,6 +143,17 @@ export function ProductDetail({
       }),
     );
   }, []);
+
+  // SOW A07 — track viewed products for the homepage "Recently viewed" strip.
+  useEffect(() => {
+    trackViewed(product.id);
+  }, [product.id]);
+
+  // SOW A07 recommendation strips. Computed client-side so we can filter out
+  // out-of-stock / unavailable pieces per the SOW's "Done when" clause.
+  const similarRecs = getSimilar(product, 10);
+  const lookRecs = getCompleteTheLook(product, 6);
+  const togetherRecs = getFrequentlyTogether(product, 6);
 
   const toggleAccordion = (key: string) =>
     setOpenAccordions((s) => ({ ...s, [key]: !s[key] }));
@@ -157,10 +210,21 @@ export function ProductDetail({
               {/* Try On badge (SOW A01) */}
               <button
                 type="button"
+                onClick={() => setTryOnOpen(true)}
                 className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-white shadow-sm transition-colors hover:bg-[#3a3a3a]"
               >
                 <TbHanger2 size={14} />
                 Try On
+              </button>
+              {/* 360° Try-On Video (SOW A02) */}
+              <button
+                type="button"
+                onClick={() => setVideoOpen(true)}
+                aria-label="View 360° try-on video"
+                className="absolute left-4 top-16 inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-ink shadow-sm backdrop-blur transition-colors hover:bg-white"
+              >
+                <TbRotate360 size={14} />
+                360° Video
               </button>
               {product.tags?.includes("New") && (
                 <span className="absolute right-4 top-4 bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-ink">
@@ -234,9 +298,30 @@ export function ProductDetail({
               </div>
             </div>
 
-            {/* Price */}
-            <div className="flex items-baseline gap-3">
-              {product.price != null ? (
+            {/* Price — buy price for normal mode, rental fee for rent-only mode
+                so the hero number always matches the active tab. */}
+            <div className="flex flex-wrap items-baseline gap-3">
+              {!canBuy ? (
+                (() => {
+                  const fees = (product.rentalPricing ?? []).map((r) => r.price);
+                  const minFee = fees.length ? Math.min(...fees) : null;
+                  return (
+                    <>
+                      <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
+                        To Rent
+                      </span>
+                      <span className="font-serif text-2xl text-ink">
+                        {minFee != null ? `From ${formatINR(minFee)}` : "—"}
+                      </span>
+                      {product.mrp != null && (
+                        <span className="text-xs text-ink-muted">
+                          · Retail value {formatINR(product.mrp)}
+                        </span>
+                      )}
+                    </>
+                  );
+                })()
+              ) : product.price != null ? (
                 <>
                   <span className="font-serif text-2xl text-ink">
                     {formatINR(product.price)}
@@ -294,7 +379,7 @@ export function ProductDetail({
                               active ? "border-ink bg-ink text-white" :
                               "border-ink text-ink hover:bg-ink hover:text-white"
                             }`}>
-                            {s}
+                            {formatSize(s)}
                           </button>
                         );
                       })}
@@ -465,9 +550,27 @@ export function ProductDetail({
         </div>
       </div>
 
-      {/* Similar products carousel */}
-      {similar.length > 0 && (
-        <SimilarProducts items={similar} category={category} />
+      {/* SOW A07 recommendations — three strips, each filtered for availability. */}
+      {lookRecs.length > 0 && (
+        <RecommendationStrip
+          eyebrow="Complete the Look"
+          title="Styled with this piece"
+          items={lookRecs}
+        />
+      )}
+      {togetherRecs.length > 0 && (
+        <RecommendationStrip
+          eyebrow="Frequently Together"
+          title="Often bought or rented with this"
+          items={togetherRecs}
+        />
+      )}
+      {similarRecs.length > 0 && (
+        <RecommendationStrip
+          eyebrow="Similar Pieces"
+          title="More like this"
+          items={similarRecs}
+        />
       )}
 
       {sizeGuideOpen && (
@@ -478,6 +581,19 @@ export function ProductDetail({
           selectedSize={activeSize}
         />
       )}
+
+      {videoOpen && (
+        <ThreeSixtyVideoModal
+          product={product}
+          onClose={() => setVideoOpen(false)}
+        />
+      )}
+
+      <TryOnModal
+        product={product}
+        open={tryOnOpen}
+        onClose={() => setTryOnOpen(false)}
+      />
 
       {/* Sticky bottom add-to-bag — reveals after the hero CTAs scroll out */}
       <StickyAddToBagBar

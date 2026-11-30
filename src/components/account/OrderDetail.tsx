@@ -12,6 +12,7 @@ import {
   TbRotateClockwise,
   TbMapPin,
   TbCircleDashed,
+  TbHeadset,
 } from "react-icons/tb";
 import type { Order, OrderStatus, OrderEvent } from "@/lib/types";
 import { formatINR } from "@/lib/utils";
@@ -142,6 +143,14 @@ export function OrderDetail({
               Cancel Order
             </button>
           )}
+          {/* SOW R03 — raise a ticket pre-linked to this order */}
+          <Link
+            href={`/support?orderId=${order.id}&category=order&subject=${encodeURIComponent(`Help with order #${order.id}`)}#raise`}
+            className="inline-flex items-center gap-2 border border-line-strong bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:bg-surface"
+          >
+            <TbHeadset size={14} />
+            Need help
+          </Link>
         </div>
       </header>
 

@@ -5,10 +5,14 @@ import { usePathname } from "next/navigation";
 import {
   TbUser,
   TbPackage,
+  TbCalendarClock,
   TbMapPin,
   TbHeart,
+  TbHanger2,
   TbCreditCard,
   TbCoin,
+  TbCamera,
+  TbHeadset,
   TbLogout,
 } from "react-icons/tb";
 import { signOut, useAuth } from "@/lib/auth";
@@ -16,10 +20,14 @@ import { signOut, useAuth } from "@/lib/auth";
 const items = [
   { href: "/account", label: "Profile", Icon: TbUser, exact: true },
   { href: "/account/orders", label: "Orders", Icon: TbPackage },
+  { href: "/account/rentals", label: "My Rentals", Icon: TbCalendarClock },
   { href: "/account/loyalty", label: "Loyalty & Referrals", Icon: TbCoin },
   { href: "/account/addresses", label: "Addresses", Icon: TbMapPin },
   { href: "/account/wishlist", label: "Wishlist", Icon: TbHeart },
+  { href: "/account/wardrobe", label: "My Wardrobe", Icon: TbHanger2 },
   { href: "/account/membership", label: "Membership", Icon: TbCreditCard },
+  { href: "/account/support", label: "Support", Icon: TbHeadset },
+  { href: "/creators/dashboard", label: "Creator Dashboard", Icon: TbCamera },
 ];
 
 export function AccountNav() {

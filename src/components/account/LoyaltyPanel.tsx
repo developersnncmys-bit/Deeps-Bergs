@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   TbCoin,
@@ -12,6 +12,7 @@ import {
   TbArrowDownRight,
 } from "react-icons/tb";
 import type { LedgerEntry, LedgerKind } from "@/lib/mock-data/loyalty";
+import { loadMergedLedger } from "@/lib/loyalty/storage";
 import { formatINR } from "@/lib/utils";
 
 const KIND_META: Record<
@@ -49,6 +50,13 @@ export function LoyaltyPanel({
   referral: { code: string; url: string; rewardPoints: number; referredRewardInr: number };
 }) {
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  // Hydrate live from localStorage (earn/redeem/reverse from checkout and
+  // cancellation flows) and merge over the seed from the server page.
+  const [liveLedger, setLiveLedger] = useState<LedgerEntry[] | null>(null);
+
+  useEffect(() => {
+    setLiveLedger(loadMergedLedger());
+  }, []);
 
   const copy = (what: "code" | "link", value: string) => {
     navigator.clipboard.writeText(value).then(() => {
@@ -57,8 +65,19 @@ export function LoyaltyPanel({
     });
   };
 
-  const sorted = [...ledger].sort(
-    (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
+  const sorted = useMemo(() => {
+    const source = liveLedger ?? ledger;
+    return [...source].sort(
+      (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
+    );
+  }, [liveLedger, ledger]);
+
+  const liveBalance = useMemo(
+    () =>
+      liveLedger
+        ? liveLedger.reduce((sum, e) => sum + e.points, 0)
+        : balance,
+    [liveLedger, balance],
   );
 
   return (
@@ -84,12 +103,12 @@ export function LoyaltyPanel({
               Your points balance
             </p>
             <p className="mt-1 font-serif text-4xl text-ink">
-              {balance.toLocaleString("en-IN")}
+              {liveBalance.toLocaleString("en-IN")}
             </p>
             <p className="mt-1 text-xs text-ink-muted">
               Worth{" "}
               <span className="font-semibold text-ink">
-                {formatINR(balance * pointValue)}
+                {formatINR(liveBalance * pointValue)}
               </span>{" "}
               at checkout
             </p>

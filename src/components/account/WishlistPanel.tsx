@@ -8,6 +8,17 @@ import { useWishlist } from "@/lib/wishlist/WishlistContext";
 import { useCart } from "@/lib/cart/CartContext";
 import { formatINR } from "@/lib/utils";
 
+/**
+ * SOW C01 — Wishlist. Simple product-saving surface:
+ *   - heart adds / removes
+ *   - view saved products
+ *   - move to cart
+ *   - see live price + availability
+ *   - jump to the PDP
+ *
+ * Saved OUTFITS (looks) live separately in /account/wardrobe per SOW's
+ * distinction between Wishlist and My Wardrobe.
+ */
 export function WishlistPanel({ allProducts }: { allProducts: Product[] }) {
   const { ids, remove } = useWishlist();
   const { addItem, openDrawer } = useCart();
@@ -19,12 +30,12 @@ export function WishlistPanel({ allProducts }: { allProducts: Product[] }) {
 
   return (
     <div>
-      <header className="mb-6 flex items-end justify-between">
+      <header className="mb-6 flex items-end justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl text-ink sm:text-4xl">Wishlist</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Pieces you&apos;ve saved. Synced across the devices you&apos;re
-            signed in on.
+            Pieces you&apos;ve saved. Tap the heart on any product to add it
+            here.
           </p>
         </div>
         {items.length > 0 && (
@@ -58,7 +69,8 @@ export function WishlistPanel({ allProducts }: { allProducts: Product[] }) {
                 product={p}
                 onRemove={() => remove(p.id)}
                 onAdd={() => {
-                  const size = p.variants.find((v) => v.inStock)?.size ?? "Free";
+                  const size =
+                    p.variants.find((v) => v.inStock)?.size ?? "Free";
                   addItem({
                     productId: p.id,
                     size,
@@ -92,6 +104,7 @@ function WishlistCard({
   const minRent = product.rentalPricing?.[0]?.price;
   const hasDiscount =
     product.mrp && product.price && product.mrp > product.price;
+  const inStock = product.variants.some((v) => v.inStock);
 
   return (
     <div className="group flex flex-col gap-3">
@@ -105,6 +118,11 @@ function WishlistCard({
             className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
           />
         </Link>
+        {!inStock && (
+          <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-danger">
+            Sold out
+          </span>
+        )}
         <button
           type="button"
           onClick={onRemove}
@@ -145,10 +163,20 @@ function WishlistCard({
         <button
           type="button"
           onClick={onAdd}
-          className="mt-3 inline-flex items-center justify-center gap-2 border border-ink bg-white py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-ink transition-colors hover:bg-ink hover:text-white"
+          disabled={!inStock}
+          className={
+            "mt-3 inline-flex items-center justify-center gap-2 border py-2 text-[11px] font-bold uppercase tracking-[0.18em] transition-colors " +
+            (inStock
+              ? "border-ink bg-white text-ink hover:bg-ink hover:text-white"
+              : "cursor-not-allowed border-line-strong bg-white text-ink-subtle")
+          }
         >
           <TbShoppingBag size={14} />
-          {product.mode === "rent" ? "Reserve" : "Add to Bag"}
+          {!inStock
+            ? "Sold out"
+            : product.mode === "rent"
+              ? "Reserve"
+              : "Move to Bag"}
         </button>
       </div>
     </div>

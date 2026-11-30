@@ -23,3 +23,14 @@ export function formatDate(iso: string): string {
 export function pluralize(n: number, singular: string, plural = singular + "s"): string {
   return `${n} ${n === 1 ? singular : plural}`;
 }
+
+/**
+ * Display helper for variant sizes. In Indian ethnic wear "Free" is the
+ * conventional label for one-size / free-size pieces (sarees, dupattas,
+ * drapes). Spell it out as "Free Size" in the UI so new shoppers aren't
+ * confused, while keeping the stored value as "Free" so cart/order keys
+ * don't change.
+ */
+export function formatSize(size: string): string {
+  return size === "Free" ? "Free Size" : size;
+}

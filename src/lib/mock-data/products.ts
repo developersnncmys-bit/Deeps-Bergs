@@ -115,7 +115,11 @@ export const products: Product[] = [
     sectionId: "activewear",
     categoryIds: ["tops"],
     mode: "buy",
-    images: [img("dbf-tank-5"), img("dbf-tank-5b")],
+    images: [
+      "/images/Tops/top1.png",
+      "/images/workout/workout1.png",
+      "/images/yoga/yoga1.png",
+    ],
     description: "Four-way stretch ribbed tank built for yoga and pilates.",
     fabric: "Nylon-spandex blend",
     care: "Machine wash cold",
@@ -211,7 +215,7 @@ export const products: Product[] = [
     sectionId: "contemporary",
     categoryIds: ["shirts"],
     mode: "buy",
-    images: [img("dbf-shirt-9"), img("dbf-shirt-9b")],
+    images: ["/images/shirts/shirt1.png", "/images/category/shirts.png"],
     description: "Oversized cotton shirt with hand-embroidered pearl chikan motifs.",
     fabric: "Cotton",
     care: "Hand wash",
@@ -254,7 +258,7 @@ export const products: Product[] = [
     sectionId: "contemporary",
     categoryIds: ["shirts"],
     mode: "buy",
-    images: [img("dbf-shirt-11"), img("dbf-shirt-11b")],
+    images: ["/images/shirts/shirt2.png", "/images/shirts/shirt1.png"],
     description: "Pure linen bandh collar shirt with concealed placket.",
     fabric: "Linen",
     care: "Machine wash gentle",
@@ -277,7 +281,7 @@ export const products: Product[] = [
     sectionId: "contemporary",
     categoryIds: ["shirts"],
     mode: "buy",
-    images: [img("dbf-trousers-12"), img("dbf-trousers-12b")],
+    images: ["/images/bottoms/bottom2.png", "/images/bottoms/bottom1.png"],
     description: "Relaxed single-pleat cotton trousers with a clean tapered leg.",
     fabric: "Cotton",
     care: "Machine wash cold",
@@ -518,7 +522,7 @@ export const products: Product[] = [
     sectionId: "contemporary",
     categoryIds: ["shirts"],
     mode: "buy",
-    images: [img("dbf-new-shirt-21"), img("dbf-new-shirt-21b")],
+    images: ["/images/shirts/shirt1.png", "/images/shirts/shirt2.png"],
     description:
       "Tailored two-piece: crisp cotton shirt with a self-tipped collar and matching pleat-front trousers.",
     fabric: "Egyptian cotton, wool blend trouser",
@@ -568,7 +572,11 @@ export const products: Product[] = [
     sectionId: "activewear",
     categoryIds: ["tops"],
     mode: "buy",
-    images: [img("dbf-new-tank-23"), img("dbf-new-tank-23b")],
+    images: [
+      "/images/Tops/top2.png",
+      "/images/workout/workout2.png",
+      "/images/Tops/tops3.png",
+    ],
     description:
       "Four-way stretch ribbed tank in muted sage. Built-in soft support, moisture-wicking knit.",
     fabric: "Nylon-spandex blend",
@@ -593,7 +601,12 @@ export const products: Product[] = [
     sectionId: "activewear",
     categoryIds: ["bottoms"],
     mode: "buy",
-    images: [img("dbf-new-legging-24"), img("dbf-new-legging-24b")],
+    images: [
+      "/images/bottoms/bottom1.png",
+      "/images/yoga/yoga2.png",
+      "/images/run/run1.png",
+      "/images/run/run2.png",
+    ],
     description:
       "7/8 seamless legging with a compressive high waistband. Squat-proof, four-way stretch.",
     fabric: "Nylon-spandex blend, seamless knit",
@@ -619,7 +632,11 @@ export const products: Product[] = [
     sectionId: "activewear",
     categoryIds: ["outerwear", "lounge"],
     mode: "buy",
-    images: [img("dbf-new-hoodie-25"), img("dbf-new-hoodie-25b")],
+    images: [
+      "/images/outerwear/outerwear1.png",
+      "/images/loungewear/lounge1.png",
+      "/images/loungewear/lounge2.png",
+    ],
     description:
       "Oversized fleece hoodie with dropped shoulders and a boxy hem. Brushed inside for warmth.",
     fabric: "Brushed cotton-poly fleece",
@@ -941,7 +958,7 @@ export const products: Product[] = [
     sectionId: "wedding",
     categoryIds: ["lehenga", "lehenga-bridal"],
     mode: "both",
-    images: [img("dbf-mock-lehenga-36"), img("dbf-mock-lehenga-36b")],
+    images: ["/images/lehengas/l1.png", "/images/category/Lehengas.png"],
     description:
       "Rich burgundy velvet lehenga with hand-cut zardozi and sequin gradient. Three-piece set.",
     fabric: "Velvet, zardozi, sequins",
@@ -971,7 +988,7 @@ export const products: Product[] = [
     sectionId: "wedding",
     categoryIds: ["lehenga", "lehenga-mehendi"],
     mode: "buy",
-    images: [img("dbf-mock-lehenga-37"), img("dbf-mock-lehenga-37b")],
+    images: ["/images/lehengas/l2.png", "/images/rental/Mehendi.png"],
     description:
       "Soft peach cotton-silk lehenga with abla mirror work and tassel finishing — made for mehendi afternoons.",
     fabric: "Cotton silk, mirror work",
@@ -995,7 +1012,7 @@ export const products: Product[] = [
     sectionId: "wedding",
     categoryIds: ["lehenga", "lehenga-reception"],
     mode: "rent",
-    images: [img("dbf-mock-lehenga-38"), img("dbf-mock-lehenga-38b")],
+    images: ["/images/lehengas/l3.png", "/images/rental/reception.png"],
     description:
       "Deep emerald raw silk lehenga with heavy zardozi yoke and scalloped hem. Reception-night ready.",
     fabric: "Raw silk, zardozi",
@@ -1025,7 +1042,7 @@ export const products: Product[] = [
     sectionId: "wedding",
     categoryIds: ["lehenga", "lehenga-mehendi"],
     mode: "both",
-    images: [img("dbf-mock-lehenga-39"), img("dbf-mock-lehenga-39b")],
+    images: ["/images/lehengas/l4.png", "/images/rental/Mehendi.png"],
     description:
       "Lightweight blush organza lehenga with hand-painted floral motifs and delicate thread work.",
     fabric: "Organza, resham embroidery",
@@ -1055,7 +1072,7 @@ export const products: Product[] = [
     sectionId: "wedding",
     categoryIds: ["lehenga", "lehenga-bridal"],
     mode: "buy",
-    images: [img("dbf-mock-lehenga-40"), img("dbf-mock-lehenga-40b")],
+    images: ["/images/lehengas/l1.png", "/images/category/bridal.png"],
     description:
       "Classic ivory raw silk lehenga with pearl and silver zari border — a timeless bridal choice.",
     fabric: "Raw silk, pearls, zari",

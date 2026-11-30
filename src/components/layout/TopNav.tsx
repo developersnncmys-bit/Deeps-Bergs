@@ -187,6 +187,26 @@ export function TopNav() {
               const hasMega = Boolean(link.sectionId);
               const active = hasMega && openSection === link.sectionId;
               const isRent = link.href === "/rent";
+              const baseLabelCls = cn(
+                "text-[13px] font-bold uppercase tracking-[0.2em] transition-colors",
+                isRent
+                  ? "inline-flex h-7 items-center justify-center bg-ink px-4 leading-none text-white hover:bg-brand-dark"
+                  : active
+                    ? "text-brand"
+                    : "text-ink hover:text-brand"
+              );
+              const labelStyle = {
+                fontFamily: "var(--font-raleway)",
+                ...(isRent
+                  ? {
+                      // Optical centering — compensate for the trailing
+                      // letter-spacing on the last character so the word
+                      // sits visually centred inside the pill.
+                      textIndent: "0.2em",
+                    }
+                  : {}),
+              } as React.CSSProperties;
+
               return (
                 <div
                   key={link.href}
@@ -194,31 +214,29 @@ export function TopNav() {
                   onMouseLeave={hasMega ? scheduleClose : undefined}
                   className="flex h-full items-center"
                 >
-                  <Link
-                    href={link.href}
-                    className={cn(
-                      "text-[13px] font-bold uppercase tracking-[0.2em] transition-colors",
-                      isRent
-                        ? "inline-flex h-7 items-center justify-center bg-ink px-4 leading-none text-white hover:bg-brand-dark"
-                        : active
-                          ? "text-brand"
-                          : "text-ink hover:text-brand"
-                    )}
-                    style={{
-                      fontFamily: "var(--font-raleway)",
-                      ...(isRent
-                        ? {
-                            borderRadius: "4px",
-                            // Optical centering — compensate for the trailing
-                            // letter-spacing on the last character so the word
-                            // sits visually centred inside the pill.
-                            textIndent: "0.2em",
-                          }
-                        : {}),
-                    }}
-                  >
-                    {link.label}
-                  </Link>
+                  {hasMega ? (
+                    // Section triggers (Wedding / Contemporary / Activewear) are
+                    // hover-only — their mega-menu holds the real navigation, so
+                    // the label itself doesn't navigate. The `View all →` link
+                    // inside the drawer handles the "go to the whole section"
+                    // intent.
+                    <span
+                      className={cn(baseLabelCls, "cursor-default")}
+                      style={labelStyle}
+                      aria-haspopup="true"
+                      aria-expanded={active}
+                    >
+                      {link.label}
+                    </span>
+                  ) : (
+                    <Link
+                      href={link.href}
+                      className={baseLabelCls}
+                      style={labelStyle}
+                    >
+                      {link.label}
+                    </Link>
+                  )}
                 </div>
               );
             })}
@@ -257,14 +275,14 @@ type TabbedConfig = { groups: Record<string, TabbedGroup>; viewAllHref: string }
 
 const tabbedMegaMenuConfigs: Partial<Record<SectionId, TabbedConfig>> = {
   wedding: {
-    viewAllHref: "/s/wedding",
+    viewAllHref: "/shop",
     groups: {
       category: {
         label: "Category",
         tiles: [
-          { label: "Wedding Lehenga", image: "/images/category/Lehengas.png", href: "/c/lehenga" },
-          { label: "Bridal Saree", image: "/images/category/sarees.png", href: "/c/bridal-saree" },
-          { label: "Sherwani", image: "/images/category/sherwanis.png", href: "/c/sherwani" },
+          { label: "Wedding Lehenga", image: "/images/category/Lehengas.png", href: "/c/lehengas" },
+          { label: "Bridal Saree", image: "/images/category/sarees.png", href: "/c/bridal-sarees" },
+          { label: "Sherwani", image: "/images/category/sherwanis.png", href: "/c/sherwanis" },
           { label: "Groomswear", image: "/images/category/groomswear.png", href: "/c/groomswear" },
         ],
       },
@@ -282,17 +300,17 @@ const tabbedMegaMenuConfigs: Partial<Record<SectionId, TabbedConfig>> = {
       shopper: {
         label: "Shopper",
         tiles: [
-          { label: "Bride", image: "/images/category/bridal.png", href: "/s/wedding?shopper=bride" },
-          { label: "Groom", image: "/images/him/him1.png", href: "/s/wedding?shopper=groom" },
-          { label: "Bridesmaid", image: "/images/rental/wedding-guest.png", href: "/s/wedding?shopper=bridesmaid" },
-          { label: "Groomsman", image: "/images/category/sherwanis.png", href: "/s/wedding?shopper=groomsman" },
-          { label: "Wedding Guest", image: "/images/rental/festive.png", href: "/s/wedding?shopper=guest" },
+          { label: "Bride", image: "/images/category/bridal.png", href: "/women?shopper=bride" },
+          { label: "Groom", image: "/images/him/him1.png", href: "/men?shopper=groom" },
+          { label: "Bridesmaid", image: "/images/rental/wedding-guest.png", href: "/women?shopper=bridesmaid" },
+          { label: "Groomsman", image: "/images/category/sherwanis.png", href: "/men?shopper=groomsman" },
+          { label: "Wedding Guest", image: "/images/rental/festive.png", href: "/women?shopper=guest" },
         ],
       },
     },
   },
   contemporary: {
-    viewAllHref: "/s/contemporary",
+    viewAllHref: "/shop",
     groups: {
       category: {
         label: "Category",
@@ -307,11 +325,11 @@ const tabbedMegaMenuConfigs: Partial<Record<SectionId, TabbedConfig>> = {
       occasion: {
         label: "Occasion",
         tiles: [
-          { label: "Daywear", image: "/images/category/co-ord.png", href: "/s/contemporary?occasion=daywear" },
-          { label: "Festive", image: "/images/rental/festive.png", href: "/s/contemporary?occasion=festive" },
-          { label: "Workwear", image: "/images/category/shirts.png", href: "/s/contemporary?occasion=workwear" },
-          { label: "Brunch", image: "/images/category/kurtas-sets.png", href: "/s/contemporary?occasion=brunch" },
-          { label: "Evening", image: "/images/category/dresses.png", href: "/s/contemporary?occasion=evening" },
+          { label: "Daywear", image: "/images/category/co-ord.png", href: "/shop?section=contemporary&occasion=daywear" },
+          { label: "Festive", image: "/images/rental/festive.png", href: "/shop?section=contemporary&occasion=festive" },
+          { label: "Workwear", image: "/images/category/shirts.png", href: "/shop?section=contemporary&occasion=workwear" },
+          { label: "Brunch", image: "/images/category/kurtas-sets.png", href: "/shop?section=contemporary&occasion=brunch" },
+          { label: "Evening", image: "/images/category/dresses.png", href: "/shop?section=contemporary&occasion=evening" },
         ],
       },
       collection: {
@@ -326,32 +344,32 @@ const tabbedMegaMenuConfigs: Partial<Record<SectionId, TabbedConfig>> = {
     },
   },
   activewear: {
-    viewAllHref: "/s/activewear",
+    viewAllHref: "/shop",
     groups: {
       category: {
         label: "Category",
         tiles: [
-          { label: "Tops", image: "/images/activewear/tops.png", href: "/c/tops" },
-          { label: "Bottoms", image: "/images/activewear/bottom3.png", href: "/c/bottoms" },
-          { label: "Lounge", image: "/images/activewear/lounge1.png", href: "/c/lounge" },
-          { label: "Outerwear", image: "/images/activewear/outerwear1.png", href: "/c/outerwear" },
+          { label: "Tops", image: "/images/Tops/top1.png", href: "/c/tops" },
+          { label: "Bottoms", image: "/images/bottoms/bottom1.png", href: "/c/bottoms" },
+          { label: "Lounge", image: "/images/loungewear/lounge1.png", href: "/c/lounge" },
+          { label: "Outerwear", image: "/images/outerwear/outerwear1.png", href: "/c/outerwear" },
         ],
       },
       activity: {
         label: "Activity",
         tiles: [
-          { label: "Yoga", image: "/images/3d/products/p-v5.png", href: "/s/activewear?activity=yoga" },
-          { label: "Run", image: "/images/3d/products/p-v6.png", href: "/s/activewear?activity=run" },
-          { label: "Lounge", image: "/images/3d/products/p-v7.png", href: "/s/activewear?activity=lounge" },
-          { label: "Workout", image: "/images/3d/products/p-v8.png", href: "/s/activewear?activity=workout" },
+          { label: "Yoga", image: "/images/yoga/yoga1.png", href: "/shop?section=activewear&activity=yoga" },
+          { label: "Run", image: "/images/run/run1.png", href: "/shop?section=activewear&activity=run" },
+          { label: "Lounge", image: "/images/loungewear/lounge1.png", href: "/shop?section=activewear&activity=lounge" },
+          { label: "Workout", image: "/images/workout/workout1.png", href: "/shop?section=activewear&activity=workout" },
         ],
       },
       collection: {
         label: "Collection",
         tiles: [
-          { label: "Studio Essentials", image: "/images/3d/products/p-v1.png", href: "/collections/studio-essentials" },
-          { label: "Everyday Fleece", image: "/images/3d/products/p-v4.png", href: "/collections/everyday-fleece" },
-          { label: "Seamless Edit", image: "/images/3d/products/p-v2.png", href: "/collections/seamless-edit" },
+          { label: "Studio Essentials", image: "/images/yoga/yoga2.png", href: "/collections/studio-essentials" },
+          { label: "Everyday Fleece", image: "/images/loungewear/lounge2.png", href: "/collections/everyday-fleece" },
+          { label: "Seamless Edit", image: "/images/workout/workout2.png", href: "/collections/seamless-edit" },
         ],
       },
     },

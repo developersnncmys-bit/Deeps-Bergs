@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   TbPackage,
+  TbCalendarClock,
   TbCoin,
   TbMapPin,
   TbHeart,
@@ -13,6 +14,7 @@ import {
 import { useAuth, openAuth } from "@/lib/auth";
 import { pointsBalance } from "@/lib/mock-data/loyalty";
 import { orders } from "@/lib/mock-data";
+import { loadRentals } from "@/lib/rentals/mock";
 import { formatINR } from "@/lib/utils";
 
 const QUICK_LINKS = [
@@ -21,6 +23,12 @@ const QUICK_LINKS = [
     Icon: TbPackage,
     label: "Orders",
     sub: "Track, return, download invoice",
+  },
+  {
+    href: "/account/rentals",
+    Icon: TbCalendarClock,
+    label: "My Rentals",
+    sub: "Bookings, due dates, deposit status",
   },
   {
     href: "/account/loyalty",
@@ -70,6 +78,9 @@ export default function AccountPage() {
   const activeOrders = orders.filter(
     (o) => o.status !== "delivered" && o.status !== "returned" && o.status !== "cancelled",
   ).length;
+  const activeRentals = loadRentals().filter(
+    (r) => r.status === "upcoming" || r.status === "active" || r.status === "due-return",
+  ).length;
   const balance = pointsBalance();
 
   return (
@@ -91,12 +102,19 @@ export default function AccountPage() {
       </header>
 
       {/* Quick stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Active orders"
           value={activeOrders.toString()}
           href="/account/orders"
           Icon={TbPackage}
+        />
+        <StatCard
+          label="Active rentals"
+          value={activeRentals.toString()}
+          sub="Upcoming, with you, or due"
+          href="/account/rentals"
+          Icon={TbCalendarClock}
         />
         <StatCard
           label="Loyalty points"

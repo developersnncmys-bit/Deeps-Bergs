@@ -1405,7 +1405,7 @@ function RentCard({ product }: { product: Product }) {
   return (
     <div className="group flex flex-col gap-3">
       <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-surface">
-        <Link href={`/p/${product.slug}`} className="absolute inset-0">
+        <Link href={`/p/${product.slug}?mode=rent`} className="absolute inset-0">
           <Image
             src={product.images[0]}
             alt={product.name}
@@ -1442,7 +1442,7 @@ function RentCard({ product }: { product: Product }) {
         </button>
       </div>
 
-      <Link href={`/p/${product.slug}`} className="flex flex-col">
+      <Link href={`/p/${product.slug}?mode=rent`} className="flex flex-col">
         {product.brand && (
           <p className="text-base font-semibold text-ink">{product.brand}</p>
         )}
@@ -1457,7 +1457,7 @@ function RentCard({ product }: { product: Product }) {
         </div>
         {product.mrp && (
           <div className="mt-1 flex items-center justify-between text-sm text-ink-muted">
-            <span>Original Retail</span>
+            <span>Retail value</span>
             <span>{formatINR(product.mrp)}</span>
           </div>
         )}

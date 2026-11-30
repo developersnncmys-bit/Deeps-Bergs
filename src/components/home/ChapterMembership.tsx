@@ -12,6 +12,8 @@ import {
   TbTrophy,
 } from "react-icons/tb";
 import { Container } from "@/components/ui/Container";
+import { SubscribeModal } from "@/components/account/SubscribeModal";
+import type { TierKey } from "@/lib/membership/store";
 
 type TierId = "silver" | "gold" | "platinum";
 type Billing = "monthly" | "annual";
@@ -85,6 +87,7 @@ const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export function ChapterMembership() {
   const [billing, setBilling] = useState<Billing>("monthly");
   const [openId, setOpenId] = useState<TierId>("gold");
+  const [subscribeTier, setSubscribeTier] = useState<TierKey | null>(null);
 
   return (
     <section
@@ -136,6 +139,7 @@ export function ChapterMembership() {
                   onToggle={() =>
                     setOpenId((cur) => (cur === t.id ? ("" as TierId) : t.id))
                   }
+                  onSubscribe={() => setSubscribeTier(t.id as TierKey)}
                 />
               ))}
             </div>
@@ -153,6 +157,13 @@ export function ChapterMembership() {
           </div>
         </div>
       </Container>
+
+      <SubscribeModal
+        open={subscribeTier !== null}
+        tier={subscribeTier}
+        cycle={billing === "annual" ? "annual" : "monthly"}
+        onClose={() => setSubscribeTier(null)}
+      />
     </section>
   );
 }
@@ -197,11 +208,13 @@ function TierRow({
   billing,
   open,
   onToggle,
+  onSubscribe,
 }: {
   tier: Tier;
   billing: Billing;
   open: boolean;
   onToggle: () => void;
+  onSubscribe: () => void;
 }) {
   const price = billing === "monthly" ? tier.monthly : tier.annual;
   const cadence = billing === "monthly" ? "/mo" : "/yr";
@@ -266,16 +279,17 @@ function TierRow({
           </ul>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Link
-              href={`/membership/subscribe?tier=${tier.id}&billing=${billing}`}
+            <button
+              type="button"
+              onClick={onSubscribe}
               style={{ fontFamily: "var(--font-raleway)" }}
               className="inline-flex items-center gap-2 bg-white px-6 py-3 text-[12px] font-bold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-brand hover:text-white"
             >
               Subscribe
               <TbArrowRight size={14} />
-            </Link>
+            </button>
             <Link
-              href={`/membership#${tier.id}`}
+              href="/account/membership"
               style={{ fontFamily: "var(--font-raleway)" }}
               className="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/65 underline-offset-[6px] hover:text-white hover:underline"
             >

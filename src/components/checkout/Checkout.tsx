@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,14 +10,35 @@ import {
   TbCreditCard,
   TbLock,
   TbCircleCheckFilled,
+  TbCoin,
+  TbUserPlus,
 } from "react-icons/tb";
 import { useCart } from "@/lib/cart/CartContext";
 import { products as allProducts } from "@/lib/mock-data";
 import { coupons, calculateDiscount } from "@/lib/mock-data/coupons";
-import { formatINR } from "@/lib/utils";
+import { formatINR, formatSize } from "@/lib/utils";
 import { validatePincode } from "@/lib/pincode";
 import { addOrder } from "@/lib/orders/storage";
+import { getAttribution, clearAttribution } from "@/lib/creators/attribution";
+import {
+  liveBalance,
+  recordEarnForOrder,
+  recordRedeemForOrder,
+} from "@/lib/loyalty/storage";
+import {
+  maxRedeemable,
+  POINT_VALUE_INR,
+  referral as myReferral,
+} from "@/lib/mock-data/loyalty";
+import {
+  computeShippingRate,
+  estimateCartWeightKg,
+  formatEta,
+  FREE_SHIPPING_ABOVE,
+} from "@/lib/shipping/rates";
 import type { Order, OrderLine } from "@/lib/types";
+
+const REFERRAL_DISCOUNT_INR = myReferral.referredRewardInr;
 
 // Shared store with /account/addresses so checkout addresses show up in the account.
 const ADDRESS_STORAGE_KEY = "dbf.addresses.v2";
@@ -102,6 +123,17 @@ export function Checkout() {
   });
   const [payment, setPayment] = useState<"card" | "upi" | "cod">("card");
 
+  // SOW R04 — Loyalty & Referrals wiring
+  const [balance, setBalance] = useState(0);
+  const [pointsInput, setPointsInput] = useState("");
+  const [referralInput, setReferralInput] = useState("");
+  const [referralApplied, setReferralApplied] = useState<string | null>(null);
+  const [referralError, setReferralError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBalance(liveBalance());
+  }, []);
+
   const productMap = useMemo(
     () => new Map(allProducts.map((p) => [p.id, p])),
     [],
@@ -132,7 +164,34 @@ export function Checkout() {
     .reduce((sum, i) => sum + (i.product.rentalDeposit ?? 0) * i.quantity, 0);
   const activeCoupon = coupons.find((c) => c.code === appliedCoupon) ?? null;
   const discount = activeCoupon ? calculateDiscount(activeCoupon, subtotal) : 0;
-  const total = subtotal - discount + rentDeposits;
+
+  // Points redemption — capped at balance AND at 10% of subtotal.
+  const parsedPoints = Math.max(0, parseInt(pointsInput || "0", 10) || 0);
+  const pointsCap = maxRedeemable(balance, subtotal);
+  const pointsToRedeem = Math.min(parsedPoints, pointsCap);
+  const pointsDiscount = pointsToRedeem * POINT_VALUE_INR;
+
+  // Referral code — flat INR off the referred customer's first order.
+  const referralDiscount = referralApplied ? REFERRAL_DISCOUNT_INR : 0;
+
+  // SOW R01 — live shipping rate derived from destination pincode + cart weight.
+  // Swap computeShippingRate() for a Shiprocket API call later.
+  const shippingQuote = computeShippingRate(
+    subtotal - discount - pointsDiscount - referralDiscount,
+    address.pincode,
+    estimateCartWeightKg(detailedItems.length),
+  );
+  const shipping = shippingQuote.rate;
+
+  const total = Math.max(
+    0,
+    subtotal -
+      discount -
+      pointsDiscount -
+      referralDiscount +
+      rentDeposits +
+      shipping,
+  );
 
   const pincodeCheck = validatePincode(
     address.pincode,
@@ -146,6 +205,27 @@ export function Checkout() {
     address.city.trim() &&
     address.state.trim() &&
     pincodeCheck.ok;
+
+  const applyReferral = () => {
+    const code = referralInput.trim().toUpperCase();
+    setReferralError(null);
+    if (!code) {
+      setReferralError("Enter a code to apply.");
+      return;
+    }
+    // SOW R04 — self referral is blocked.
+    if (code === myReferral.code.toUpperCase()) {
+      setReferralError("You can't use your own referral code.");
+      return;
+    }
+    setReferralApplied(code);
+  };
+
+  const removeReferral = () => {
+    setReferralApplied(null);
+    setReferralInput("");
+    setReferralError(null);
+  };
 
   const placeOrder = () => {
     const id = `DBF${Date.now().toString().slice(-8)}`;
@@ -176,6 +256,7 @@ export function Checkout() {
       };
     });
 
+    const attribution = getAttribution() ?? undefined;
     const order: Order = {
       id,
       placedAt: now,
@@ -192,13 +273,26 @@ export function Checkout() {
         pincode: address.pincode,
       },
       subtotal,
-      shipping: 0,
-      discount,
+      shipping,
+      discount: discount + pointsDiscount + referralDiscount,
       tax: 0,
       total,
       timeline: [{ at: now, status: "placed", note: "Order placed" }],
+      attribution,
+      pointsRedeemed: pointsToRedeem || undefined,
+      referralCodeUsed: referralApplied ?? undefined,
     };
     addOrder(order);
+    // SOW B03: commission reverses on cancellation/return (handled by the
+    // cancel flow reading the order). Clear last-click window after the sale
+    // so a later purchase isn't double-credited.
+    if (attribution) clearAttribution();
+
+    // SOW R04 — ledger entries for earn + redeem on this order. Referrer's
+    // reward is credited on first-completed-order in the real system; we
+    // leave a note on the order so the admin payout job can pick it up.
+    recordEarnForOrder(order);
+    recordRedeemForOrder(order, pointsToRedeem);
 
     setOrderId(id);
     setStep("placed");
@@ -333,6 +427,23 @@ export function Checkout() {
             rentDeposits={rentDeposits}
             total={total}
             activeCoupon={activeCoupon?.code ?? null}
+            // R01 — live shipping
+            shippingQuote={shippingQuote}
+            pincodeEntered={Boolean(address.pincode)}
+            // R04 — loyalty + referral
+            balance={balance}
+            pointsCap={pointsCap}
+            pointsInput={pointsInput}
+            onPointsChange={setPointsInput}
+            pointsToRedeem={pointsToRedeem}
+            pointsDiscount={pointsDiscount}
+            referralInput={referralInput}
+            onReferralChange={setReferralInput}
+            referralApplied={referralApplied}
+            referralError={referralError}
+            referralDiscount={referralDiscount}
+            onApplyReferral={applyReferral}
+            onRemoveReferral={removeReferral}
           />
         </aside>
       </div>
@@ -662,7 +773,7 @@ function ReviewStep({
                   </p>
                   <p className="text-xs text-ink-muted">
                     {i.mode === "rent" ? "Rent · " : ""}
-                    Size {i.size} · Qty {i.quantity}
+                    Size {formatSize(i.size)} · Qty {i.quantity}
                   </p>
                 </div>
               </li>
@@ -717,6 +828,21 @@ function OrderSummary({
   rentDeposits,
   total,
   activeCoupon,
+  shippingQuote,
+  pincodeEntered,
+  balance,
+  pointsCap,
+  pointsInput,
+  onPointsChange,
+  pointsToRedeem,
+  pointsDiscount,
+  referralInput,
+  onReferralChange,
+  referralApplied,
+  referralError,
+  referralDiscount,
+  onApplyReferral,
+  onRemoveReferral,
 }: {
   items: ReturnType<typeof Array.isArray> extends never ? never : any[];
   subtotal: number;
@@ -724,6 +850,21 @@ function OrderSummary({
   rentDeposits: number;
   total: number;
   activeCoupon: string | null;
+  shippingQuote: ReturnType<typeof computeShippingRate>;
+  pincodeEntered: boolean;
+  balance: number;
+  pointsCap: number;
+  pointsInput: string;
+  onPointsChange: (v: string) => void;
+  pointsToRedeem: number;
+  pointsDiscount: number;
+  referralInput: string;
+  onReferralChange: (v: string) => void;
+  referralApplied: string | null;
+  referralError: string | null;
+  referralDiscount: number;
+  onApplyReferral: () => void;
+  onRemoveReferral: () => void;
 }) {
   return (
     <div className="border border-line bg-white p-5 sm:p-6">
@@ -745,7 +886,7 @@ function OrderSummary({
               <p className="line-clamp-1 text-ink">{i.product.name}</p>
               <p className="text-xs text-ink-muted">
                 {i.mode === "rent" ? "Rent · " : ""}
-                {i.size} · Qty {i.quantity}
+                {formatSize(i.size)} · Qty {i.quantity}
               </p>
             </div>
             <p className="text-sm font-semibold text-ink">
@@ -754,6 +895,108 @@ function OrderSummary({
           </li>
         ))}
       </ul>
+
+      {/* SOW R04 — Loyalty redemption */}
+      {balance > 0 && (
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-1.5 font-semibold text-ink">
+              <TbCoin size={14} />
+              Use points
+            </span>
+            <span className="text-ink-muted">
+              {balance.toLocaleString("en-IN")} available · max{" "}
+              {pointsCap.toLocaleString("en-IN")}
+            </span>
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={pointsCap}
+              value={pointsInput}
+              onChange={(e) => onPointsChange(e.target.value)}
+              placeholder="0"
+              className="h-9 w-24 border border-line bg-white px-2 text-sm text-ink outline-none focus:border-ink"
+            />
+            <button
+              type="button"
+              onClick={() => onPointsChange(String(pointsCap))}
+              disabled={pointsCap === 0}
+              className="h-9 border border-line-strong px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-ink transition-colors hover:bg-surface disabled:opacity-40"
+            >
+              Max
+            </button>
+            {pointsToRedeem > 0 && (
+              <span className="text-xs text-ink-muted">
+                = {formatINR(pointsDiscount)} off
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-[10px] text-ink-subtle">
+            Capped at 10% of subtotal. 1 point = {formatINR(POINT_VALUE_INR)}.
+          </p>
+        </div>
+      )}
+
+      {/* SOW R04 — Referral code */}
+      <div className="mt-5 border-t border-line pt-4">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+          <TbUserPlus size={14} />
+          Referral code
+        </div>
+        {referralApplied ? (
+          <div className="mt-2 flex items-center justify-between gap-2 border border-line bg-surface px-3 py-2">
+            <div>
+              <p className="font-mono text-sm text-ink">{referralApplied}</p>
+              <p className="text-[10px] text-ink-muted">
+                {formatINR(REFERRAL_DISCOUNT_INR)} off applied
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onRemoveReferral}
+              className="text-[10px] font-bold uppercase tracking-[0.18em] text-ink-muted hover:text-ink"
+            >
+              Remove
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                type="text"
+                value={referralInput}
+                onChange={(e) => onReferralChange(e.target.value)}
+                placeholder="FRIEND500"
+                className="h-9 flex-1 border border-line bg-white px-2 text-sm uppercase tracking-wide text-ink outline-none focus:border-ink"
+              />
+              <button
+                type="button"
+                onClick={onApplyReferral}
+                className="h-9 bg-ink px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-white transition-colors hover:bg-[#2a2a2a]"
+              >
+                Apply
+              </button>
+            </div>
+            {referralError && (
+              <p
+                className="mt-1 text-[11px]"
+                style={{ color: "var(--color-danger)" }}
+              >
+                {referralError}
+              </p>
+            )}
+            {!referralError && (
+              <p className="mt-1 text-[10px] text-ink-subtle">
+                A friend&apos;s code gives you {formatINR(REFERRAL_DISCOUNT_INR)} off
+                your first order.
+              </p>
+            )}
+          </>
+        )}
+      </div>
 
       <dl className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
         <div className="flex justify-between">
@@ -779,15 +1022,69 @@ function OrderSummary({
             </dd>
           </div>
         )}
+        {pointsDiscount > 0 && (
+          <div className="flex justify-between">
+            <dt className="text-ink-muted">
+              Points ({pointsToRedeem.toLocaleString("en-IN")})
+            </dt>
+            <dd
+              className="font-semibold"
+              style={{ color: "var(--color-success)" }}
+            >
+              − {formatINR(pointsDiscount)}
+            </dd>
+          </div>
+        )}
+        {referralDiscount > 0 && (
+          <div className="flex justify-between">
+            <dt className="text-ink-muted">Referral</dt>
+            <dd
+              className="font-semibold"
+              style={{ color: "var(--color-success)" }}
+            >
+              − {formatINR(referralDiscount)}
+            </dd>
+          </div>
+        )}
+        {/* SOW R01 — live rate from pincode. Shows "Enter pincode" until the
+            customer provides one so they know why it's blank. */}
         <div className="flex justify-between">
-          <dt className="text-ink-muted">Shipping</dt>
-          <dd
-            className="font-semibold"
+          <dt className="text-ink-muted">
+            Shipping
+            {pincodeEntered && shippingQuote.zone && (
+              <span className="ml-1 text-[10px] uppercase tracking-[0.18em] text-ink-subtle">
+                · {formatEta(shippingQuote.etaDays)}
+              </span>
+            )}
+          </dt>
+          {!pincodeEntered || !shippingQuote.zone ? (
+            <dd className="text-xs text-ink-subtle">Enter pincode</dd>
+          ) : shippingQuote.free ? (
+            <dd
+              className="font-semibold"
+              style={{ color: "var(--color-success)" }}
+            >
+              Free
+            </dd>
+          ) : (
+            <dd className="text-ink">{formatINR(shippingQuote.rate)}</dd>
+          )}
+        </div>
+        {pincodeEntered && shippingQuote.free && shippingQuote.savedByThreshold > 0 && (
+          <div
+            className="flex justify-between text-[11px]"
             style={{ color: "var(--color-success)" }}
           >
-            Free
-          </dd>
-        </div>
+            <dt>Saved on shipping</dt>
+            <dd>− {formatINR(shippingQuote.savedByThreshold)}</dd>
+          </div>
+        )}
+        {pincodeEntered && !shippingQuote.free && shippingQuote.zone && (
+          <p className="text-[11px] text-ink-subtle">
+            Add {formatINR(FREE_SHIPPING_ABOVE - (subtotal - discount))} more to
+            unlock free shipping.
+          </p>
+        )}
         <div className="flex justify-between border-t border-line pt-3 text-base">
           <dt className="font-semibold text-ink">Total</dt>
           <dd className="font-serif text-ink">{formatINR(total)}</dd>

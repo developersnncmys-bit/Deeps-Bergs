@@ -1,6 +1,7 @@
 "use client";
 
 import type { Order, OrderStatus } from "@/lib/types";
+import { reverseEarnedForOrder } from "@/lib/loyalty/storage";
 
 /**
  * Local source of truth for orders placed from this browser.
@@ -73,5 +74,8 @@ export function cancelOrder(id: string): Order | undefined {
   const next = [...all];
   next[idx] = cancelled;
   saveOrders(next);
+  // SOW R04 — points reverse on cancellation and return. Pushes a matching
+  // reversed entry per earn/redeem recorded against this order.
+  reverseEarnedForOrder(id);
   return cancelled;
 }

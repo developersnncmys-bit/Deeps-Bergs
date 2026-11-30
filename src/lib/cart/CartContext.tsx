@@ -19,6 +19,10 @@ export interface CartItem {
   // Rent-specific metadata; buy ignores these.
   rentalDuration?: 3 | 5 | 7;
   rentalStartISO?: string;
+  // SOW B02 — "Sales attribution matches orders". Opaque string of the form
+  // `video:<reelId>`, `look:<slug>`, etc. Checkout keeps it on the order so
+  // the attribution report can roll it up.
+  source?: string;
 }
 
 interface CartState {
