@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,12 +10,16 @@ import {
   TbMapPin,
   TbHeart,
   TbCreditCard,
+  TbPencil,
+  TbCake,
+  TbCalendarHeart,
 } from "react-icons/tb";
 import { useAuth, openAuth } from "@/lib/auth";
 import { pointsBalance } from "@/lib/mock-data/loyalty";
 import { orders } from "@/lib/mock-data";
 import { loadRentals } from "@/lib/rentals/mock";
 import { formatINR } from "@/lib/utils";
+import { EditProfileModal } from "@/components/account/EditProfileModal";
 
 const QUICK_LINKS = [
   {
@@ -59,6 +63,7 @@ const QUICK_LINKS = [
 export default function AccountPage() {
   const { user, ready } = useAuth();
   const router = useRouter();
+  const [editOpen, setEditOpen] = useState(false);
 
   // Guests who hit /account directly get bounced to home and the auth popup
   // opens automatically — the signed-in dashboard is the only thing this route
@@ -87,19 +92,56 @@ export default function AccountPage() {
     <div className="space-y-8">
       {/* Greeting */}
       <header className="border border-line bg-white p-6 sm:p-8">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-muted">
-          My Account
-        </p>
-        <h1 className="mt-2 font-serif text-3xl capitalize text-ink sm:text-4xl">
-          Hello, {name}
-        </h1>
-        {user.email && (
-          <p className="mt-1 text-sm text-ink-muted">{user.email}</p>
-        )}
-        {user.phone && (
-          <p className="mt-0.5 text-sm text-ink-muted">{user.phone}</p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-muted">
+              My Account
+            </p>
+            <h1 className="mt-2 font-serif text-3xl capitalize text-ink sm:text-4xl">
+              Hello, {name}
+            </h1>
+            {user.email && (
+              <p className="mt-1 text-sm text-ink-muted">{user.email}</p>
+            )}
+            {user.phone && (
+              <p className="mt-0.5 text-sm text-ink-muted">{user.phone}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditOpen(true)}
+            className="inline-flex items-center gap-2 border border-ink px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-ink transition-colors hover:bg-ink hover:text-white"
+          >
+            <TbPencil size={14} />
+            Edit profile
+          </button>
+        </div>
+
+        {(user.birthday || user.anniversary) && (
+          <div className="mt-5 flex flex-wrap gap-5 border-t border-line pt-4 text-xs text-ink-muted">
+            {user.birthday && (
+              <span className="inline-flex items-center gap-1.5">
+                <TbCake size={14} className="text-brand-dark" />
+                Birthday ·{" "}
+                <span className="text-ink">{formatDate(user.birthday)}</span>
+              </span>
+            )}
+            {user.anniversary && (
+              <span className="inline-flex items-center gap-1.5">
+                <TbCalendarHeart size={14} className="text-brand-dark" />
+                Anniversary ·{" "}
+                <span className="text-ink">{formatDate(user.anniversary)}</span>
+              </span>
+            )}
+          </div>
         )}
       </header>
+
+      <EditProfileModal
+        open={editOpen}
+        user={user}
+        onClose={() => setEditOpen(false)}
+      />
 
       {/* Quick stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -157,6 +199,18 @@ export default function AccountPage() {
   );
 }
 
+function formatDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    return iso;
+  }
+}
+
 function StatCard({
   label,
   value,
@@ -181,7 +235,12 @@ function StatCard({
         </span>
         <Icon size={18} className="transition-colors group-hover:text-ink" />
       </div>
-      <p className="font-serif text-3xl text-ink">{value}</p>
+      <p
+        className="text-3xl font-bold text-ink"
+        style={{ fontFamily: "var(--font-philosopher)" }}
+      >
+        {value}
+      </p>
       {sub && <p className="text-xs text-ink-muted">{sub}</p>}
     </Link>
   );

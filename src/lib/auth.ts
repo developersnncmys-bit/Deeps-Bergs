@@ -14,9 +14,47 @@ export type AuthUser = {
   name?: string;
   email?: string;
   phone?: string; // E.164-ish, we store "+91XXXXXXXXXX"
+  birthday?: string; // ISO yyyy-mm-dd
+  anniversary?: string; // ISO yyyy-mm-dd
   method: "mobile" | "email" | "google" | "apple";
   createdAt: number;
 };
+
+/**
+ * Patch the signed-in user record. Use for profile edits where the change
+ * doesn't require a security challenge (name, email, birthday, anniversary).
+ * Phone edits go through verifyPhoneChange so they're OTP-verified.
+ */
+export function updateProfile(patch: {
+  name?: string;
+  email?: string;
+  birthday?: string;
+  anniversary?: string;
+}): AuthUser {
+  const current = readUser();
+  if (!current) throw new AuthError("VALIDATION", "No signed-in user");
+  const next: AuthUser = { ...current, ...patch };
+  writeUser(next);
+  return next;
+}
+
+/**
+ * Change the user's phone number after OTP verification. Keeps the OTP
+ * contract identical to sign-up / sign-in (mock accepts any 6-digit code),
+ * so real wiring is swap-in-place.
+ */
+export async function verifyPhoneChange(
+  newPhone: string,
+  code: string,
+): Promise<AuthUser> {
+  await new Promise((r) => setTimeout(r, 300));
+  if (!/^\d{6}$/.test(code)) throw new AuthError("VALIDATION", "Enter the 6-digit code");
+  const current = readUser();
+  if (!current) throw new AuthError("VALIDATION", "No signed-in user");
+  const next: AuthUser = { ...current, phone: newPhone };
+  writeUser(next);
+  return next;
+}
 
 const STORAGE_KEY = "dbf.auth.user";
 

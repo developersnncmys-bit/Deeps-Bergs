@@ -30,6 +30,8 @@ import { TryOnModal } from "@/components/product/TryOnModal";
 import { useCart } from "@/lib/cart/CartContext";
 import { useWishlist } from "@/lib/wishlist/WishlistContext";
 import { RecommendationStrip } from "@/components/recommendations/RecommendationStrip";
+import { ProductReviews } from "@/components/product/ProductReviews";
+import { loadReviews } from "@/lib/reviews/storage";
 import {
   getCompleteTheLook,
   getFrequentlyTogether,
@@ -149,6 +151,27 @@ function ProductDetailInner({
     trackViewed(product.id);
   }, [product.id]);
 
+  // Hero rating/count reads from the SAME source as the reviews section below
+  // (real submitted reviews in localStorage). No seed fallback — if no one has
+  // reviewed, the rating row hides. This guarantees the two UI spots can never
+  // disagree.
+  const [reviewCount, setReviewCount] = useState(0);
+  const [avgRating, setAvgRating] = useState(0);
+  useEffect(() => {
+    const refresh = () => {
+      const mine = loadReviews().filter((r) => r.productId === product.id);
+      setReviewCount(mine.length);
+      setAvgRating(
+        mine.length === 0
+          ? 0
+          : mine.reduce((s, r) => s + r.rating, 0) / mine.length,
+      );
+    };
+    refresh();
+    window.addEventListener("dbf-reviews-changed", refresh);
+    return () => window.removeEventListener("dbf-reviews-changed", refresh);
+  }, [product.id]);
+
   // SOW A07 recommendation strips. Computed client-side so we can filter out
   // out-of-stock / unavailable pieces per the SOW's "Done when" clause.
   const similarRecs = getSimilar(product, 10);
@@ -266,11 +289,13 @@ function ProductDetailInner({
                 <h1 className="mt-1 font-serif text-2xl text-ink sm:text-3xl">
                   {product.name}
                 </h1>
-                {product.rating != null && (
+                {/* Rating only appears when real reviews exist — same rule
+                    as the reviews section below. */}
+                {reviewCount > 0 && (
                   <p className="mt-1 text-sm text-ink-muted">
-                    ★ {product.rating.toFixed(1)}{" "}
+                    ★ {avgRating.toFixed(1)}{" "}
                     <span className="text-ink-subtle">
-                      ({product.reviewCount ?? 0} reviews)
+                      ({reviewCount} {reviewCount === 1 ? "review" : "reviews"})
                     </span>
                   </p>
                 )}
@@ -549,6 +574,9 @@ function ProductDetailInner({
           </Accordion>
         </div>
       </div>
+
+      {/* SOW C06 — customer reviews with photos. */}
+      <ProductReviews product={product} />
 
       {/* SOW A07 recommendations — three strips, each filtered for availability. */}
       {lookRecs.length > 0 && (

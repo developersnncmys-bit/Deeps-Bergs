@@ -267,7 +267,12 @@ export function CreatorStorefront({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="border-l border-white/20 pl-5">
-      <p className="font-serif text-xl">{value}</p>
+      <p
+        className="text-xl font-bold"
+        style={{ fontFamily: "var(--font-philosopher)" }}
+      >
+        {value}
+      </p>
       <p className="mt-1 text-[10px] uppercase tracking-[0.25em] text-white/60">
         {label}
       </p>

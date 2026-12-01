@@ -51,6 +51,10 @@ export interface StylistIntake {
   colour: string | null; // "any" → null
   style: StylePref;
   size: string | null;
+  // Free-form note for anything not in the chip lists (e.g. "South Indian
+  // wedding", "pastel palette", "arrive by Dec 20"). Shown in the brief
+  // and surfaced to the Ask AI handoff; not used for engine ranking.
+  notes?: string;
   // Flags used by the refine chat.
   preferRent?: boolean;
   preferBuy?: boolean;

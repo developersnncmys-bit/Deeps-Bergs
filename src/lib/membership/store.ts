@@ -14,6 +14,33 @@ export type TierKey = "silver" | "gold" | "platinum";
 export type BillingCycle = "monthly" | "annual";
 export type MembershipStatus = "active" | "cancelled" | "lapsed";
 
+export type PaymentMethodKind = "card" | "upi";
+
+export interface PaymentMethod {
+  kind: PaymentMethodKind;
+  // Card fields
+  brand?: "Visa" | "Mastercard" | "Amex" | "RuPay";
+  last4?: string;
+  expiryMonth?: number; // 1–12
+  expiryYear?: number; // 4-digit
+  // UPI
+  upiId?: string; // e.g. priya@okhdfcbank
+}
+
+export type InvoiceStatus = "paid" | "failed" | "refunded";
+
+export interface Invoice {
+  id: string; // e.g. "INV-DBF-00024"
+  periodStart: string; // ISO
+  periodEnd: string; // ISO
+  amount: number; // ₹
+  cycle: BillingCycle;
+  tier: TierKey;
+  status: InvoiceStatus;
+  paidAt: string; // ISO
+  method: string; // human-readable: "Visa •••• 4242" / "UPI (priya@okhdfcbank)"
+}
+
 export interface MembershipRecord {
   tier: TierKey;
   cycle: BillingCycle;
@@ -24,6 +51,8 @@ export interface MembershipRecord {
   tryOnCreditsTotal: number;
   tryOnCreditsLeft: number;
   priceAtRenewal: number;
+  paymentMethod?: PaymentMethod;
+  invoices?: Invoice[];
 }
 
 export interface TierSpec {
@@ -157,6 +186,26 @@ export function benefitsActive(m: MembershipRecord | null): boolean {
 
 /* ─────────── Mock subscription actions ─────────── */
 
+const DEFAULT_PAYMENT_METHOD: PaymentMethod = {
+  kind: "card",
+  brand: "Visa",
+  last4: "4242",
+  expiryMonth: 12,
+  expiryYear: new Date().getFullYear() + 3,
+};
+
+function methodLabel(m: PaymentMethod | undefined): string {
+  if (!m) return "Razorpay";
+  if (m.kind === "card")
+    return `${m.brand ?? "Card"} •••• ${m.last4 ?? "0000"}`;
+  return `UPI (${m.upiId ?? "—"})`;
+}
+
+function nextInvoiceId(existing: Invoice[] = []): string {
+  const n = existing.length + 1;
+  return `INV-DBF-${String(n).padStart(5, "0")}`;
+}
+
 /** Mock Razorpay charge + enroll. */
 export async function subscribe(
   tier: TierKey,
@@ -165,19 +214,62 @@ export async function subscribe(
   await new Promise((r) => setTimeout(r, 900)); // mock payment latency
   const spec = TIER_SPECS[tier];
   const now = new Date();
+  const renewsAt = nextRenewal(now, cycle);
+  const price = cycle === "annual" ? spec.annual : spec.monthly;
+  const paymentMethod = DEFAULT_PAYMENT_METHOD;
+  const firstInvoice: Invoice = {
+    id: "INV-DBF-00001",
+    periodStart: now.toISOString(),
+    periodEnd: renewsAt.toISOString(),
+    amount: price,
+    cycle,
+    tier,
+    status: "paid",
+    paidAt: now.toISOString(),
+    method: methodLabel(paymentMethod),
+  };
   const record: MembershipRecord = {
     tier,
     cycle,
     status: "active",
     startedAt: now.toISOString(),
-    renewsAt: nextRenewal(now, cycle).toISOString(),
+    renewsAt: renewsAt.toISOString(),
     autoRenew: true,
     tryOnCreditsTotal: spec.tryOnCreditsPerMonth,
     tryOnCreditsLeft: spec.tryOnCreditsPerMonth,
-    priceAtRenewal: cycle === "annual" ? spec.annual : spec.monthly,
+    priceAtRenewal: price,
+    paymentMethod,
+    invoices: [firstInvoice],
   };
   writeRecord(record);
   return record;
+}
+
+/** Update the saved payment method. Also updates the label on future invoices. */
+export async function updatePaymentMethod(
+  next: PaymentMethod,
+): Promise<MembershipRecord> {
+  await new Promise((r) => setTimeout(r, 500));
+  const current = readRecord();
+  if (!current) throw new AuthError("VALIDATION", "No active membership");
+  const updated: MembershipRecord = {
+    ...current,
+    paymentMethod: next,
+  };
+  writeRecord(updated);
+  return updated;
+}
+
+// Local AuthError alias so we can throw typed errors without importing from
+// the auth module (keeps membership store self-contained).
+class AuthError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+    this.name = "AuthError";
+    Object.setPrototypeOf(this, AuthError.prototype);
+  }
 }
 
 /** Change tier within the current cycle — prorated in the real backend;

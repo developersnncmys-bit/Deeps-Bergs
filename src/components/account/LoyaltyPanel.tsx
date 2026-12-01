@@ -12,7 +12,9 @@ import {
   TbArrowDownRight,
 } from "react-icons/tb";
 import type { LedgerEntry, LedgerKind } from "@/lib/mock-data/loyalty";
+import { referralCodeFor } from "@/lib/mock-data/loyalty";
 import { loadMergedLedger } from "@/lib/loyalty/storage";
+import { useAuth } from "@/lib/auth";
 import { formatINR } from "@/lib/utils";
 
 const KIND_META: Record<
@@ -49,6 +51,19 @@ export function LoyaltyPanel({
   pointValue: number;
   referral: { code: string; url: string; rewardPoints: number; referredRewardInr: number };
 }) {
+  // Personalise the referral code to the signed-in user instead of the mock
+  // "DIVYA500" baked into loyalty.ts. Rewards + rules stay the same.
+  const { user } = useAuth();
+  const personal = useMemo(() => referralCodeFor(user), [user]);
+  const myReferral = useMemo(
+    () => ({
+      ...referral,
+      code: personal.code,
+      url: personal.url,
+    }),
+    [referral, personal],
+  );
+
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   // Hydrate live from localStorage (earn/redeem/reverse from checkout and
   // cancellation flows) and merge over the seed from the server page.
@@ -102,7 +117,10 @@ export function LoyaltyPanel({
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-muted">
               Your points balance
             </p>
-            <p className="mt-1 font-serif text-4xl text-ink">
+            <p
+              className="mt-1 text-4xl font-bold text-ink"
+              style={{ fontFamily: "var(--font-philosopher)" }}
+            >
               {liveBalance.toLocaleString("en-IN")}
             </p>
             <p className="mt-1 text-xs text-ink-muted">
@@ -127,28 +145,28 @@ export function LoyaltyPanel({
           Refer a friend
         </div>
         <h2 className="mt-2 font-serif text-2xl text-ink">
-          Give {formatINR(referral.referredRewardInr)}, earn{" "}
-          {referral.rewardPoints} points
+          Give {formatINR(myReferral.referredRewardInr)}, earn{" "}
+          {myReferral.rewardPoints} points
         </h2>
         <p className="mt-2 max-w-md text-sm text-ink-muted">
           Share your code or personalised link. We reward them with{" "}
-          {formatINR(referral.referredRewardInr)} off their first order and
-          credit {referral.rewardPoints} points to your balance once their
+          {formatINR(myReferral.referredRewardInr)} off their first order and
+          credit {myReferral.rewardPoints} points to your balance once their
           order completes.
         </p>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <ShareField
             label="Your referral code"
-            value={referral.code}
+            value={myReferral.code}
             copied={copied === "code"}
-            onCopy={() => copy("code", referral.code)}
+            onCopy={() => copy("code", myReferral.code)}
           />
           <ShareField
             label="Your referral link"
-            value={referral.url}
+            value={myReferral.url}
             copied={copied === "link"}
-            onCopy={() => copy("link", referral.url)}
+            onCopy={() => copy("link", myReferral.url)}
           />
         </div>
       </section>
@@ -212,8 +230,9 @@ export function LoyaltyPanel({
                     </p>
                   </div>
                   <p
-                    className="text-sm font-serif"
+                    className="text-sm font-bold"
                     style={{
+                      fontFamily: "var(--font-philosopher)",
                       color: positive
                         ? "var(--color-success)"
                         : "var(--color-danger)",

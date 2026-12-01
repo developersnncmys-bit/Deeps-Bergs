@@ -367,7 +367,12 @@ export function OrderDetail({
             )}
             <div className="flex justify-between border-t border-line pt-2 text-base">
               <dt className="font-semibold text-ink">Total paid</dt>
-              <dd className="font-serif text-ink">{formatINR(order.total)}</dd>
+              <dd
+                className="font-bold text-ink"
+                style={{ fontFamily: "var(--font-philosopher)" }}
+              >
+                {formatINR(order.total)}
+              </dd>
             </div>
           </dl>
         </section>

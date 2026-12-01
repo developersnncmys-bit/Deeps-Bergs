@@ -83,3 +83,27 @@ export const referral = {
   rewardPoints: 500,
   referredRewardInr: 500,
 };
+
+/**
+ * Derive a personalised referral code from the signed-in user.
+ * Takes their first name (or email prefix / phone tail as fallback), strips
+ * non-alphanumerics, uppercases, caps to 8 chars, and appends the discount
+ * amount so the number also hints at the reward value.
+ */
+export function referralCodeFor(user: {
+  name?: string;
+  email?: string;
+  phone?: string;
+} | null): { code: string; url: string } {
+  const base =
+    user?.name?.trim().split(/\s+/)[0] ||
+    user?.email?.split("@")[0] ||
+    user?.phone?.replace(/\D/g, "").slice(-6) ||
+    "DEEPSBERGS";
+  const clean = base.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  const code = `${clean || "DEEPSBERGS"}${referral.referredRewardInr}`;
+  return {
+    code,
+    url: `https://deepsandbergs.com/r/${code}`,
+  };
+}

@@ -432,16 +432,7 @@ export function GenderLanding({ gender }: { gender: Gender }) {
       </section>
 
       {/* ── Shop by Category ── */}
-      <section className="pt-14 sm:pt-16 lg:pt-20">
-        <div className="mb-8 text-center sm:mb-10">
-          <h2
-            style={{ fontFamily: "var(--font-raleway)" }}
-            className="text-xl uppercase tracking-[0.1em] text-ink sm:text-2xl"
-          >
-            {gender === "women" ? "For Her" : "For Him"}
-          </h2>
-        </div>
-
+      <section className="pt-6 sm:pt-8 lg:pt-10">
         {/* Centered flex row — swap back to the carousel + arrows once
             the admin adds enough categories to overflow a desktop row. */}
         <div className="flex flex-wrap items-start justify-center gap-6 px-4 sm:gap-8 sm:px-6 lg:gap-10 lg:px-10">
@@ -449,14 +440,14 @@ export function GenderLanding({ gender }: { gender: Gender }) {
             <Link
               key={c.id}
               href={`/c/${c.slug}`}
-              className="group flex w-[140px] shrink-0 flex-col items-center gap-3 sm:w-[160px] lg:w-[180px]"
+              className="group flex w-[110px] shrink-0 flex-col items-center gap-3 sm:w-[130px] lg:w-[150px]"
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-full bg-surface ring-1 ring-black/5 transition-transform duration-500 group-hover:scale-[1.03]">
                 <Image
                   src={c.image!}
                   alt={c.name}
                   fill
-                  sizes="180px"
+                  sizes="150px"
                   className="object-cover"
                 />
               </div>

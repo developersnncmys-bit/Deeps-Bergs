@@ -255,7 +255,7 @@ function EmptyState({ filter }: { filter: Filter }) {
   );
 }
 
-function RentalRow({
+export function RentalRow({
   rental,
   onExtend,
   onCancel,
@@ -645,7 +645,7 @@ function ModalShell({
   );
 }
 
-function ExtendRentalModal({
+export function ExtendRentalModal({
   rental,
   onClose,
   onConfirm,
@@ -792,7 +792,7 @@ function refundForCancellation(rental: Rental): {
   };
 }
 
-function CancelRentalModal({
+export function CancelRentalModal({
   rental,
   onClose,
   onConfirm,

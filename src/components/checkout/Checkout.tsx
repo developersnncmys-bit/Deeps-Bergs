@@ -29,7 +29,9 @@ import {
   maxRedeemable,
   POINT_VALUE_INR,
   referral as myReferral,
+  referralCodeFor,
 } from "@/lib/mock-data/loyalty";
+import { useAuth } from "@/lib/auth";
 import {
   computeShippingRate,
   estimateCartWeightKg,
@@ -109,6 +111,8 @@ type AddressState = {
 export function Checkout() {
   const { items, appliedCoupon, clearCart } = useCart();
   const router = useRouter();
+  const { user } = useAuth();
+  const myCode = useMemo(() => referralCodeFor(user).code, [user]);
   const [step, setStep] = useState<Step>("address");
   const [orderId, setOrderId] = useState<string | null>(null);
 
@@ -213,8 +217,9 @@ export function Checkout() {
       setReferralError("Enter a code to apply.");
       return;
     }
-    // SOW R04 — self referral is blocked.
-    if (code === myReferral.code.toUpperCase()) {
+    // SOW R04 — self referral is blocked. Uses the personalised code
+    // derived from the signed-in user, not the mock DIVYA500 seed.
+    if (code === myCode.toUpperCase()) {
       setReferralError("You can't use your own referral code.");
       return;
     }
@@ -1087,7 +1092,12 @@ function OrderSummary({
         )}
         <div className="flex justify-between border-t border-line pt-3 text-base">
           <dt className="font-semibold text-ink">Total</dt>
-          <dd className="font-serif text-ink">{formatINR(total)}</dd>
+          <dd
+            className="font-bold text-ink"
+            style={{ fontFamily: "var(--font-philosopher)" }}
+          >
+            {formatINR(total)}
+          </dd>
         </div>
       </dl>
     </div>

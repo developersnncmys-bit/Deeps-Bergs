@@ -18,7 +18,7 @@ const utilityLinks = [
   { href: "/help", label: "Help Centre" },
   { href: "/help#contact", label: "Contact Us" },
   { href: "/account/orders", label: "Track an Order" },
-  { href: "/help#rentals", label: "Rentals & Returns" },
+  { href: "/rent/how-it-works", label: "Rentals & Returns" },
   { href: "/stores", label: "Store Locator" },
 ];
 

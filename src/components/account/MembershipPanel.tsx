@@ -15,6 +15,11 @@ import {
   TbX,
   TbInfoCircle,
   TbLoader2,
+  TbCreditCard,
+  TbDeviceMobile,
+  TbReceipt,
+  TbDownload,
+  TbRefresh,
 } from "react-icons/tb";
 import { formatINR } from "@/lib/utils";
 import {
@@ -24,10 +29,14 @@ import {
   resumeMembership,
   useMembership,
   type BillingCycle,
+  type Invoice,
+  type InvoiceStatus,
   type MembershipRecord,
+  type PaymentMethod,
   type TierKey,
 } from "@/lib/membership/store";
 import { SubscribeModal } from "@/components/account/SubscribeModal";
+import { UpdatePaymentModal } from "@/components/account/UpdatePaymentModal";
 
 interface TierDisplay {
   key: TierKey;
@@ -93,6 +102,7 @@ export function MembershipPanel() {
   const [subscribeTier, setSubscribeTier] = useState<TierKey | null>(null);
   const [subscribeCycle, setSubscribeCycle] = useState<BillingCycle>("annual");
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [updatePaymentOpen, setUpdatePaymentOpen] = useState(false);
 
   useEffect(() => {
     if (membership) {
@@ -212,9 +222,12 @@ export function MembershipPanel() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-muted">
               Try-on credits left
             </p>
-            <p className="mt-1 font-serif text-2xl text-ink">
+            <p
+              className="mt-1 text-2xl font-bold text-ink"
+              style={{ fontFamily: "var(--font-philosopher)" }}
+            >
               {creditsLeft}
-              <span className="text-base text-ink-muted"> / {creditsLabel}</span>
+              <span className="text-base font-normal text-ink-muted"> / {creditsLabel}</span>
             </p>
             <div className="mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-line sm:ml-auto">
               <div
@@ -257,35 +270,53 @@ export function MembershipPanel() {
         }}
       />
 
-      {/* Manage billing */}
+      {/* Manage billing — payment method, next charge, cancel */}
       <section className="border border-line bg-white p-6 sm:p-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-muted">
-              Billing & cycle
-            </p>
-            <p className="mt-1 text-sm text-ink">
-              {membership.status === "cancelled" ? (
-                <>
-                  No more charges — membership ends on{" "}
-                  <span className="font-semibold">{renewsAt}</span>.
-                </>
-              ) : (
-                <>
-                  Next payment of{" "}
-                  <span className="font-semibold">
-                    {formatINR(membership.priceAtRenewal)}
-                  </span>{" "}
-                  on {renewsAt}.
-                </>
-              )}
-            </p>
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          {/* Payment method card */}
+          <div className="flex items-start gap-4">
+            <PaymentMethodIcon method={membership.paymentMethod} />
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-muted">
+                Payment method
+              </p>
+              <p className="mt-1 font-semibold text-ink">
+                {paymentMethodLabel(membership.paymentMethod)}
+              </p>
+              {membership.paymentMethod?.kind === "card" &&
+                membership.paymentMethod.expiryMonth &&
+                membership.paymentMethod.expiryYear && (
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    Expires{" "}
+                    {String(membership.paymentMethod.expiryMonth).padStart(2, "0")}/
+                    {String(membership.paymentMethod.expiryYear).slice(-2)}
+                  </p>
+                )}
+              <p className="mt-2 text-sm text-ink">
+                {membership.status === "cancelled" ? (
+                  <>
+                    No further charges — membership ends on{" "}
+                    <span className="font-semibold">{renewsAt}</span>.
+                  </>
+                ) : (
+                  <>
+                    Next payment of{" "}
+                    <span className="font-semibold">
+                      {formatINR(membership.priceAtRenewal)}
+                    </span>{" "}
+                    on {renewsAt}.
+                  </>
+                )}
+              </p>
+            </div>
           </div>
-          <div className="flex gap-3">
+          <div className="flex shrink-0 flex-col gap-3 sm:items-end">
             <button
               type="button"
-              className="border border-ink px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-ink transition-colors hover:bg-ink hover:text-white"
+              onClick={() => setUpdatePaymentOpen(true)}
+              className="inline-flex items-center gap-2 border border-ink px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-ink transition-colors hover:bg-ink hover:text-white"
             >
+              <TbRefresh size={13} />
               Update payment method
             </button>
             {membership.status === "active" && (
@@ -301,11 +332,19 @@ export function MembershipPanel() {
         </div>
       </section>
 
+      {/* Billing history */}
+      <BillingHistorySection invoices={membership.invoices ?? []} />
+
       <SubscribeModal
         open={subscribeTier !== null}
         tier={subscribeTier}
         cycle={subscribeCycle}
         onClose={() => setSubscribeTier(null)}
+      />
+      <UpdatePaymentModal
+        open={updatePaymentOpen}
+        current={membership.paymentMethod}
+        onClose={() => setUpdatePaymentOpen(false)}
       />
       {cancelOpen && (
         <CancelMembershipModal
@@ -400,7 +439,10 @@ function CompareSection({
                 </div>
                 <p className="mt-2 text-xs text-ink-muted">{tier.tagline}</p>
                 <p className="mt-4 flex items-baseline gap-1">
-                  <span className="font-serif text-3xl text-ink">
+                  <span
+                    className="text-3xl font-bold text-ink"
+                    style={{ fontFamily: "var(--font-philosopher)" }}
+                  >
                     {formatINR(price)}
                   </span>
                   <span className="text-xs text-ink-muted">
@@ -593,4 +635,148 @@ function CancelMembershipModal({
     </div>,
     document.body,
   );
+}
+
+/* ─────────── Payment method + billing history helpers ─────────── */
+
+function paymentMethodLabel(m?: PaymentMethod): string {
+  if (!m) return "Razorpay";
+  if (m.kind === "card")
+    return `${m.brand ?? "Card"} •••• ${m.last4 ?? "0000"}`;
+  return `UPI · ${m.upiId ?? "—"}`;
+}
+
+function PaymentMethodIcon({ method }: { method?: PaymentMethod }) {
+  const Icon = method?.kind === "upi" ? TbDeviceMobile : TbCreditCard;
+  return (
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#f3f3f3] text-ink">
+      <Icon size={22} />
+    </span>
+  );
+}
+
+const STATUS_STYLE: Record<
+  InvoiceStatus,
+  { label: string; className: string }
+> = {
+  paid: {
+    label: "Paid",
+    className: "bg-[#ecfdf5] text-[#047857]",
+  },
+  failed: {
+    label: "Failed",
+    className: "bg-[#fef2f2] text-[#b91c1c]",
+  },
+  refunded: {
+    label: "Refunded",
+    className: "bg-[#f3f3f3] text-ink-muted",
+  },
+};
+
+function BillingHistorySection({ invoices }: { invoices: Invoice[] }) {
+  // Newest first. Non-mutating sort so the stored order isn't disturbed.
+  const sorted = [...invoices].sort(
+    (a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime(),
+  );
+
+  const onDownload = (inv: Invoice) => {
+    // Mock invoice — a text blob with the basic breakdown. Real impl calls
+    // the backend to fetch a GST-compliant PDF (SOW C03 — "GST invoice").
+    const lines = [
+      `DEEPS & BERGS — TAX INVOICE`,
+      `Invoice ID : ${inv.id}`,
+      `Issued     : ${formatInvoiceDate(inv.paidAt)}`,
+      `Period     : ${formatInvoiceDate(inv.periodStart)} — ${formatInvoiceDate(inv.periodEnd)}`,
+      `Plan       : ${inv.tier.toUpperCase()} (${inv.cycle})`,
+      `Method     : ${inv.method}`,
+      `Status     : ${inv.status.toUpperCase()}`,
+      ``,
+      `Amount     : ₹${inv.amount.toLocaleString("en-IN")}`,
+    ].join("\n");
+    const blob = new Blob([lines], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${inv.id}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <section className="border border-line bg-white">
+      <div className="flex items-center justify-between border-b border-line px-6 py-4 sm:px-8">
+        <div className="flex items-center gap-2">
+          <TbReceipt size={16} className="text-ink-muted" />
+          <p className="text-sm font-semibold text-ink">Billing history</p>
+        </div>
+        <p className="text-xs text-ink-muted">
+          {sorted.length} {sorted.length === 1 ? "invoice" : "invoices"}
+        </p>
+      </div>
+
+      {sorted.length === 0 ? (
+        <p className="px-6 py-10 text-center text-sm text-ink-muted">
+          Invoices will appear here after your first payment.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {sorted.map((inv) => {
+            const tone = STATUS_STYLE[inv.status];
+            return (
+              <li
+                key={inv.id}
+                className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-semibold text-ink">
+                      {inv.id}
+                    </span>
+                    <span
+                      className={
+                        "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] " +
+                        tone.className
+                      }
+                    >
+                      {tone.label}
+                    </span>
+                  </div>
+                  <p className="text-xs text-ink-muted">
+                    {formatInvoiceDate(inv.paidAt)} ·{" "}
+                    <span className="capitalize">{inv.cycle}</span>{" "}
+                    {TIER_SPECS[inv.tier].name} · {inv.method}
+                  </p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <span className="font-semibold text-ink">
+                    {formatINR(inv.amount)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onDownload(inv)}
+                    className="inline-flex items-center gap-1.5 border border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink transition-colors hover:border-ink"
+                  >
+                    <TbDownload size={12} />
+                    Invoice
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function formatInvoiceDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return iso;
+  }
 }

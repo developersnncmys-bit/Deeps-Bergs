@@ -14,6 +14,8 @@ import {
   TbCamera,
   TbHeadset,
   TbLogout,
+  TbStar,
+  TbBell,
 } from "react-icons/tb";
 import { signOut, useAuth } from "@/lib/auth";
 
@@ -24,8 +26,10 @@ const items = [
   { href: "/account/loyalty", label: "Loyalty & Referrals", Icon: TbCoin },
   { href: "/account/addresses", label: "Addresses", Icon: TbMapPin },
   { href: "/account/wishlist", label: "Wishlist", Icon: TbHeart },
+  { href: "/account/reviews", label: "My Reviews", Icon: TbStar },
   { href: "/account/wardrobe", label: "My Wardrobe", Icon: TbHanger2 },
   { href: "/account/membership", label: "Membership", Icon: TbCreditCard },
+  { href: "/account/notifications", label: "Notifications", Icon: TbBell },
   { href: "/account/support", label: "Support", Icon: TbHeadset },
   { href: "/creators/dashboard", label: "Creator Dashboard", Icon: TbCamera },
 ];

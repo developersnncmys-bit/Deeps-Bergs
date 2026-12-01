@@ -41,39 +41,65 @@ export function ChapterCategories() {
         </div>
       </Container>
 
-      {/* Scrolling category cards + arrows */}
+      {/* Scrolling category cards + arrows — mirrors the carousel treatment
+          used on the Women page: rectangular edge arrows that sit flush with
+          the content padding on either side. */}
       <div className="relative">
-        <div ref={scrollRef} className="no-scrollbar overflow-x-auto scroll-smooth">
-          <div className="flex gap-4 px-4 sm:gap-5 sm:px-6 lg:px-10">
-            {categories.filter((c) => c.image).map((c) => (
-              <CategoryCard key={c.id} category={c} />
-            ))}
-            <ViewAllCard />
-            <div className="w-1 shrink-0 sm:w-4 lg:w-6" aria-hidden />
+        <div className="overflow-hidden px-4 sm:px-6 lg:px-10">
+          <div
+            ref={scrollRef}
+            className="no-scrollbar overflow-x-auto scroll-smooth"
+          >
+            <div className="flex gap-4 sm:gap-5">
+              {categories.filter((c) => c.image).map((c) => (
+                <CategoryCard key={c.id} category={c} />
+              ))}
+              <ViewAllCard />
+              <div className="w-1 shrink-0 sm:w-4 lg:w-6" aria-hidden />
+            </div>
           </div>
         </div>
 
-        {/* Prev arrow */}
-        <button
-          type="button"
+        <CarouselArrow
+          direction="left"
+          ariaLabel="Scroll categories left"
           onClick={() => scrollByPage(-1)}
-          aria-label="Scroll categories left"
-          className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-md backdrop-blur transition-colors hover:border-ink hover:bg-white sm:flex lg:left-5"
-        >
-          <Chevron direction="left" />
-        </button>
-
-        {/* Next arrow */}
-        <button
-          type="button"
+          className="left-4 sm:left-6 lg:left-10"
+        />
+        <CarouselArrow
+          direction="right"
+          ariaLabel="Scroll categories right"
           onClick={() => scrollByPage(1)}
-          aria-label="Scroll categories right"
-          className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-md backdrop-blur transition-colors hover:border-ink hover:bg-white sm:flex lg:right-5"
-        >
-          <Chevron direction="right" />
-        </button>
+          className="right-4 sm:right-6 lg:right-10"
+        />
       </div>
     </section>
+  );
+}
+
+function CarouselArrow({
+  direction,
+  ariaLabel,
+  onClick,
+  className = "",
+}: {
+  direction: "left" | "right";
+  ariaLabel: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className={
+        "absolute top-1/2 z-10 hidden h-14 w-10 -translate-y-1/2 items-center justify-center bg-white text-ink shadow-[0_6px_18px_rgba(0,0,0,0.12)] transition-colors hover:bg-white/95 sm:flex " +
+        className
+      }
+    >
+      <Chevron direction={direction} />
+    </button>
   );
 }
 

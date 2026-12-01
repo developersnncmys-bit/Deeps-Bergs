@@ -6,9 +6,9 @@ const customerCare = [
   { label: "Order Status", href: "/account/orders" },
   { label: "Shipping & Delivery", href: "/policies/shipping" },
   { label: "Returns & Exchanges", href: "/policies/returns" },
-  { label: "How Rentals Work", href: "/help#rentals" },
+  { label: "How Rentals Work", href: "/rent/how-it-works" },
   { label: "Size Guide", href: "/help/size-guide" },
-  { label: "Contact Us", href: "/account/tickets/new" },
+  { label: "Contact Us", href: "/contact" },
   { label: "Help Center", href: "/help" },
 ];
 

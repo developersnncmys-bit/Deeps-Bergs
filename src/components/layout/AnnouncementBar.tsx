@@ -16,7 +16,7 @@ const messages: Message[] = [
   { text: "Free shipping on orders over ₹2,500" },
   {
     text: "Rent & return — deposits always refunded",
-    link: { label: "How rentals work", href: "/help#rentals" },
+    link: { label: "How rentals work", href: "/rent/how-it-works" },
   },
   {
     text: "Virtual Try-On is live",

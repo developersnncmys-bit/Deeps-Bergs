@@ -53,38 +53,63 @@ export function NewArrivalsCarousel() {
         </Link>
       </div>
 
-      {/* Scrolling row */}
+      {/* Scrolling row — same edge-pinned arrow treatment as Shop by Category
+          and the Women trending carousel. */}
       <div className="relative">
-        <div ref={scrollRef} className="no-scrollbar overflow-x-auto scroll-smooth">
-          <div className="flex gap-4 px-4 sm:gap-5 sm:px-6 lg:px-10">
-            {newArrivals.map((p) => (
-              <ArrivalCard key={p.id} product={p} />
-            ))}
-            <div className="w-1 shrink-0 sm:w-4 lg:w-6" aria-hidden />
+        <div className="overflow-hidden px-4 sm:px-6 lg:px-10">
+          <div
+            ref={scrollRef}
+            className="no-scrollbar overflow-x-auto scroll-smooth"
+          >
+            <div className="flex gap-4 sm:gap-5">
+              {newArrivals.map((p) => (
+                <ArrivalCard key={p.id} product={p} />
+              ))}
+              <div className="w-1 shrink-0 sm:w-4 lg:w-6" aria-hidden />
+            </div>
           </div>
         </div>
 
-        {/* Prev arrow */}
-        <button
-          type="button"
+        <CarouselArrow
+          direction="left"
+          ariaLabel="Scroll arrivals left"
           onClick={() => scrollByPage(-1)}
-          aria-label="Scroll arrivals left"
-          className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-ink/80 text-white backdrop-blur transition-colors hover:bg-ink sm:flex lg:left-5"
-        >
-          <Chevron direction="left" />
-        </button>
-
-        {/* Next arrow */}
-        <button
-          type="button"
+          className="left-4 sm:left-6 lg:left-10"
+        />
+        <CarouselArrow
+          direction="right"
+          ariaLabel="Scroll arrivals right"
           onClick={() => scrollByPage(1)}
-          aria-label="Scroll arrivals right"
-          className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-ink/80 text-white backdrop-blur transition-colors hover:bg-ink sm:flex lg:right-5"
-        >
-          <Chevron direction="right" />
-        </button>
+          className="right-4 sm:right-6 lg:right-10"
+        />
       </div>
     </section>
+  );
+}
+
+function CarouselArrow({
+  direction,
+  ariaLabel,
+  onClick,
+  className = "",
+}: {
+  direction: "left" | "right";
+  ariaLabel: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className={
+        "absolute top-1/2 z-10 hidden h-14 w-10 -translate-y-1/2 items-center justify-center bg-white text-ink shadow-[0_6px_18px_rgba(0,0,0,0.12)] transition-colors hover:bg-white/95 sm:flex " +
+        className
+      }
+    >
+      <Chevron direction={direction} />
+    </button>
   );
 }
 

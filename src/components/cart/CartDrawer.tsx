@@ -28,6 +28,7 @@ import {
   activeTierSpec,
   useMembership,
 } from "@/lib/membership/store";
+import { openAuth, useAuth } from "@/lib/auth";
 import { formatINR, formatSize } from "@/lib/utils";
 
 type View = "cart" | "coupons";
@@ -107,6 +108,9 @@ export function CartDrawer() {
   // SOW B04 — benefits engine. Rental fees get the tier discount; the free
   // deposit and buy items aren't affected.
   const { membership } = useMembership();
+  // SOW C03 — checkout is behind the auth gate. Guests get the modal
+  // instead of being allowed through to the payment flow.
+  const { user } = useAuth();
   const memberSpec = activeTierSpec(membership);
   const rentFeesSubtotal = detailedItems
     .filter((i) => i.mode === "rent")
@@ -186,6 +190,12 @@ export function CartDrawer() {
             }
             onViewCoupons={() => setView("coupons")}
             onCheckout={() => {
+              if (!user) {
+                // Close the cart so the auth modal has focus, then open it.
+                close();
+                openAuth();
+                return;
+              }
               close();
               router.push("/checkout");
             }}
@@ -555,11 +565,35 @@ function CartView({
                 </div>
                 <div className="mt-2 flex items-center justify-between rounded-lg bg-brand-tint/50 px-3 py-2.5 text-base">
                   <dt className="font-semibold text-ink">Estimated total</dt>
-                  <dd className="font-serif text-ink">
+                  <dd
+                    className="font-bold text-ink"
+                    style={{ fontFamily: "var(--font-philosopher)" }}
+                  >
                     {formatINR(estimatedTotal)}
                   </dd>
                 </div>
               </dl>
+
+              {/* Non-member upsell when there's a rental in the cart but no
+                  active membership. Mirrors the product-page footer. */}
+              {rentDeposits > 0 && !memberTierName && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-dashed border-line-strong bg-white px-3 py-2.5 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-ink">
+                    <TbRosetteDiscountCheck
+                      size={14}
+                      className="text-brand-dark"
+                    />
+                    Members save 10–30% on rentals
+                  </span>
+                  <Link
+                    href="/membership"
+                    onClick={onClose}
+                    className="shrink-0 font-semibold text-ink underline-offset-4 hover:underline"
+                  >
+                    See plans →
+                  </Link>
+                </div>
+              )}
 
               {totalSavings > 0 && (
                 <p

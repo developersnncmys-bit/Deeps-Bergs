@@ -12,6 +12,8 @@ import {
 } from "react-icons/tb";
 import type { Creator, Order } from "@/lib/types";
 import { formatINR, formatDate } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { loadApplications } from "@/lib/creators/applications";
 import {
   buildOrderCsv,
   commissionFor,
@@ -34,7 +36,40 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "links", label: "Links & Codes" },
 ];
 
-export function CreatorDashboard({ creator }: { creator: Creator }) {
+export function CreatorDashboard({ creator: creatorProp }: { creator: Creator }) {
+  const { user } = useAuth();
+  const [applicantName, setApplicantName] = useState<string | null>(null);
+  const [applicantInstagram, setApplicantInstagram] = useState<string | null>(null);
+
+  // Override the mock creator identity (name, handle, discount code) with the
+  // submitted creator-application values so the dashboard reflects the real
+  // signed-up user. Falls back to the signed-in auth name (handle + code
+  // derived from it), then the mock. Stats / orders / commission still come
+  // from the mock until the API lands.
+  const creator = useMemo<Creator>(() => {
+    const identityName = applicantName ?? user?.name ?? null;
+
+    const name = identityName ?? creatorProp.name;
+
+    const handleSource = applicantInstagram ?? identityName;
+    const handle = handleSource
+      ? handleSource
+          .replace(/^@/, "")
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, ".")
+          .replace(/[^a-z0-9.]/g, "") || creatorProp.handle
+      : creatorProp.handle;
+
+    const firstName = identityName?.trim().split(/\s+/)[0] ?? "";
+    const code = firstName
+      ? firstName.toUpperCase().replace(/[^A-Z0-9]/g, "").concat("10") ||
+        creatorProp.code
+      : creatorProp.code;
+
+    return { ...creatorProp, name, handle, code };
+  }, [creatorProp, user?.name, applicantName, applicantInstagram]);
+
   const [tab, setTab] = useState<Tab>("overview");
   const [windowDays, setWindowDays] = useState<Window>(30);
   const [origin, setOrigin] = useState("deepsbergs.in");
@@ -43,6 +78,13 @@ export function CreatorDashboard({ creator }: { creator: Creator }) {
   useEffect(() => {
     if (typeof window !== "undefined") {
       setOrigin(window.location.host || "deepsbergs.in");
+    }
+    // addApplication() prepends, so [0] is the most recent submission.
+    const apps = loadApplications();
+    const latest = apps[0];
+    if (latest) {
+      setApplicantName(latest.name);
+      setApplicantInstagram(latest.instagram);
     }
     setHydrated(true);
   }, []);
@@ -290,7 +332,12 @@ function Kpi({
       >
         {label}
       </p>
-      <p className="mt-2 font-serif text-2xl">{value}</p>
+      <p
+        className="mt-2 text-2xl font-bold"
+        style={{ fontFamily: "var(--font-philosopher)" }}
+      >
+        {value}
+      </p>
       {sub && (
         <p
           className={`mt-1 text-xs ${

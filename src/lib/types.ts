@@ -70,6 +70,25 @@ export interface Product {
   reviewCount?: number;
 }
 
+// SOW C06 — customer-written product reviews with photos. Admin moderation
+// happens in the admin app; this surface is the customer side only.
+export interface Review {
+  id: string;
+  productId: string;
+  productName: string;
+  productImage: string;
+  authorName: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  title?: string;
+  body: string;
+  photos: string[]; // data URLs from the upload input
+  createdAt: string; // ISO
+  updatedAt?: string; // ISO
+  // Moderation status mirrors the admin queue. Customer edits send the review
+  // back to "pending" so the admin can re-check it.
+  status: "pending" | "published" | "rejected";
+}
+
 // Curated cross-category edits (SOW C01 — "collections").
 // A collection is a hand-picked list of products that may span sections and
 // categories (e.g. "Festive Edit 2026", "Modern Bride"). Distinct from a Look,
