@@ -1,5 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import {
+  TbBrandInstagram,
+  TbBrandFacebook,
+  TbBrandYoutube,
+  TbBrandPinterest,
+  TbBrandWhatsapp,
+} from "react-icons/tb";
 import { Container } from "@/components/ui/Container";
 
 const customerCare = [
@@ -130,18 +137,24 @@ export function Footer() {
       {/* Socials + legal */}
       <div className="border-t border-white/10">
         <Container className="flex flex-col gap-4 py-6 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4">
+            <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/70">
+              Follow us on
+            </span>
             <SocialLink href="https://instagram.com" label="Instagram">
-              <IconInstagram />
+              <TbBrandInstagram size={20} />
+            </SocialLink>
+            <SocialLink href="https://facebook.com" label="Facebook">
+              <TbBrandFacebook size={20} />
             </SocialLink>
             <SocialLink href="https://youtube.com" label="YouTube">
-              <IconYouTube />
+              <TbBrandYoutube size={20} />
             </SocialLink>
             <SocialLink href="https://pinterest.com" label="Pinterest">
-              <IconPinterest />
+              <TbBrandPinterest size={20} />
             </SocialLink>
             <SocialLink href="https://wa.me/918040000000" label="WhatsApp">
-              <IconWhatsApp />
+              <TbBrandWhatsapp size={20} />
             </SocialLink>
           </div>
 
@@ -227,39 +240,3 @@ function ArrowRight() {
   );
 }
 
-function IconInstagram() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function IconYouTube() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <rect x="2" y="5" width="20" height="14" rx="3" />
-      <path d="M10 9l5 3-5 3V9z" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function IconPinterest() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M11 8c2.5 0 4 1.6 4 3.8 0 2.4-1.5 4-3.4 4-.9 0-1.6-.4-1.9-1l-.4 1.6c-.3 1-1 2.2-1.5 3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconWhatsApp() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.3-4.3A9 9 0 1 1 21 12z" strokeLinejoin="round" />
-      <path d="M8.5 9.5c0 3.5 2.5 6 6 6 .7 0 1.2-.1 1.6-.4l-1.4-1.4c-.3.2-.6.3-1 .3-1.5 0-3.6-2.1-3.6-3.6 0-.4.1-.7.3-1L9 7.9c-.3.4-.5.9-.5 1.6z" strokeLinejoin="round" />
-    </svg>
-  );
-}

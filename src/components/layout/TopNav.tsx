@@ -301,7 +301,7 @@ const tabbedMegaMenuConfigs: Partial<Record<SectionId, TabbedConfig>> = {
         label: "Shopper",
         tiles: [
           { label: "Bride", image: "/images/category/bridal.png", href: "/women?shopper=bride" },
-          { label: "Groom", image: "/images/him/him1.png", href: "/men?shopper=groom" },
+          { label: "Groom", image: "/images/category/groomswear.png", href: "/men?shopper=groom" },
           { label: "Bridesmaid", image: "/images/rental/wedding-guest.png", href: "/women?shopper=bridesmaid" },
           { label: "Groomsman", image: "/images/category/sherwanis.png", href: "/men?shopper=groomsman" },
           { label: "Wedding Guest", image: "/images/rental/festive.png", href: "/women?shopper=guest" },
@@ -325,32 +325,32 @@ const tabbedMegaMenuConfigs: Partial<Record<SectionId, TabbedConfig>> = {
       occasion: {
         label: "Occasion",
         tiles: [
-          { label: "Daywear", image: "/images/category/co-ord.png", href: "/shop?section=contemporary&occasion=daywear" },
-          { label: "Festive", image: "/images/rental/festive.png", href: "/shop?section=contemporary&occasion=festive" },
-          { label: "Workwear", image: "/images/category/shirts.png", href: "/shop?section=contemporary&occasion=workwear" },
-          { label: "Brunch", image: "/images/category/kurtas-sets.png", href: "/shop?section=contemporary&occasion=brunch" },
-          { label: "Evening", image: "/images/category/dresses.png", href: "/shop?section=contemporary&occasion=evening" },
+          { label: "Daywear", image: "/images/category/co-ord.png", href: "/occasion/daywear" },
+          { label: "Festive", image: "/images/rental/festive.png", href: "/occasion/festive" },
+          { label: "Workwear", image: "/images/category/shirts.png", href: "/occasion/workwear" },
+          { label: "Brunch", image: "/images/category/kurtas-sets.png", href: "/occasion/brunch" },
+          { label: "Evening", image: "/images/category/dresses.png", href: "/occasion/evening" },
         ],
       },
       collection: {
         label: "Collection",
         tiles: [
-          { label: "Chikankari Edit", image: "/images/category/kurtas-sets.png", href: "/collections/chikankari-edit" },
-          { label: "Linen Capsule", image: "/images/category/co-ord.png", href: "/collections/linen-capsule" },
-          { label: "Workwear Edit", image: "/images/category/shirts.png", href: "/collections/workwear-edit" },
-          { label: "Festive 2026", image: "/images/rental/festive.png", href: "/collections/festive-2026" },
+          { label: "Chikankari Edit", image: "/images/category/kurtas-sets.png", href: "/collection/chikankari-edit" },
+          { label: "Linen Capsule", image: "/images/category/co-ord.png", href: "/collection/linen-capsule" },
+          { label: "Workwear Edit", image: "/images/category/shirts.png", href: "/collection/workwear-edit" },
+          { label: "Festive 2026", image: "/images/rental/festive.png", href: "/collection/festive-2026" },
         ],
       },
     },
   },
   activewear: {
-    viewAllHref: "/shop",
+    viewAllHref: "/s/activewear",
     groups: {
       category: {
         label: "Category",
         tiles: [
-          { label: "Tops", image: "/images/Tops/top1.png", href: "/c/tops" },
-          { label: "Bottoms", image: "/images/bottoms/bottom1.png", href: "/c/bottoms" },
+          { label: "Tops", image: "/images/workout/workout1.png", href: "/c/tops" },
+          { label: "Bottoms", image: "/images/yoga/yoga2.png", href: "/c/bottoms" },
           { label: "Lounge", image: "/images/loungewear/lounge1.png", href: "/c/lounge" },
           { label: "Outerwear", image: "/images/outerwear/outerwear1.png", href: "/c/outerwear" },
         ],
@@ -358,18 +358,17 @@ const tabbedMegaMenuConfigs: Partial<Record<SectionId, TabbedConfig>> = {
       activity: {
         label: "Activity",
         tiles: [
-          { label: "Yoga", image: "/images/yoga/yoga1.png", href: "/shop?section=activewear&activity=yoga" },
-          { label: "Run", image: "/images/run/run1.png", href: "/shop?section=activewear&activity=run" },
-          { label: "Lounge", image: "/images/loungewear/lounge1.png", href: "/shop?section=activewear&activity=lounge" },
-          { label: "Workout", image: "/images/workout/workout1.png", href: "/shop?section=activewear&activity=workout" },
+          { label: "Yoga", image: "/images/yoga/yoga2.png", href: "/activity/yoga" },
+          { label: "Run", image: "/images/run/run1.png", href: "/activity/run" },
+          { label: "Workout", image: "/images/workout/workout1.png", href: "/activity/workout" },
         ],
       },
       collection: {
         label: "Collection",
         tiles: [
-          { label: "Studio Essentials", image: "/images/yoga/yoga2.png", href: "/collections/studio-essentials" },
-          { label: "Everyday Fleece", image: "/images/loungewear/lounge2.png", href: "/collections/everyday-fleece" },
-          { label: "Seamless Edit", image: "/images/workout/workout2.png", href: "/collections/seamless-edit" },
+          { label: "Studio Essentials", image: "/images/yoga/yoga2.png", href: "/collection/studio-essentials" },
+          { label: "Everyday Fleece", image: "/images/loungewear/lounge2.png", href: "/collection/everyday-fleece" },
+          { label: "Seamless Edit", image: "/images/workout/workout2.png", href: "/collection/seamless-edit" },
         ],
       },
     },
@@ -424,11 +423,11 @@ function TabbedMegaMenu({
 
       {/* Right grid — fixed height across tabs so the dropdown doesn't jump when
           switching; scrollbar stays visible so users notice there's more below. */}
-      <div className="mega-scroll h-[280px] overflow-y-scroll pr-3">
-        <div className="grid grid-cols-5 gap-5 pb-2">
+      <div className="mega-scroll h-[260px] overflow-y-scroll pr-3">
+        <div className="grid grid-cols-4 gap-5 pb-2">
           {tiles.map((tile) => (
             <Link key={tile.href + tile.label} href={tile.href} className="group flex flex-col gap-3">
-              <div className="relative aspect-[4/5] overflow-hidden bg-bg">
+              <div className="relative aspect-square overflow-hidden bg-bg">
                 <Image
                   src={tile.image}
                   alt={tile.label}

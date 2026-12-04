@@ -30,7 +30,7 @@ export const creators: Creator[] = [
     bio: "Menswear editor · 8 looks curated",
     tagline: "Grooms, groomsmen, and everything black-tie.",
     avatar: "/images/category/groomswear.png",
-    cover: "/images/him/him1.png",
+    cover: "/images/category/sherwanis.png",
     productIds: ["p-003"],
     since: 2025,
     instagram: "rahul.mehta",

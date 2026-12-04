@@ -93,7 +93,7 @@ export const reels: Reel[] = [
   },
   {
     id: "v-004",
-    poster: "/images/him/him1.png",
+    poster: "/images/category/sherwanis.png",
     video: "/images/try-on.mp4",
     label: "Menswear drop",
     caption:
@@ -109,7 +109,7 @@ export const reels: Reel[] = [
         slug: "midnight-sherwani",
         name: "Ivory sherwani",
         priceLabel: "₹42,000",
-        thumb: "/images/him/him1.png",
+        thumb: "/images/category/sherwanis.png",
         sizes: ["38", "40", "42"],
         mode: "buy",
       },

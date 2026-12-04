@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import type { Product, Category } from "@/lib/types";
+import type { Product, Category, SectionId } from "@/lib/types";
 import {
   ShopCard,
   ShopFilterDrawer,
@@ -31,17 +31,47 @@ function getProductGender(p: Product): "Men" | "Women" | "Unisex" {
 }
 
 export function ShopAllCatalog({
-  items,
+  items: allItems,
   categories,
+  initialSection = null,
+  initialOccasion = null,
 }: {
   items: Product[];
   categories: Category[];
+  initialSection?: SectionId | null;
+  initialOccasion?: string | null;
 }) {
+  // SOW C01 — mega-menu deep links (`?section=`, `?occasion=`) land here.
+  // Section pre-filters the product pool; occasion pre-selects a chip in the
+  // existing occasion filter so the shopper sees the filter is active.
+  const items = useMemo(
+    () =>
+      initialSection
+        ? allItems.filter((p) => p.sectionId === initialSection)
+        : allItems,
+    [allItems, initialSection],
+  );
+
+  // Case-insensitive match against the catalogue's stored occasion strings
+  // (e.g. URL "daywear" → product occasion "Daywear").
+  const matchedOccasion = useMemo(() => {
+    if (!initialOccasion) return null;
+    const needle = initialOccasion.toLowerCase();
+    for (const p of allItems) {
+      for (const o of p.occasion ?? []) {
+        if (o.toLowerCase() === needle) return o;
+      }
+    }
+    return null;
+  }, [allItems, initialOccasion]);
+
   const [activeCat, setActiveCat] = useState<string>("all");
   const [sort, setSort] = useState<SortKey>("relevance");
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
-  const [selectedOccasions, setSelectedOccasions] = useState<string[]>([]);
+  const [selectedOccasions, setSelectedOccasions] = useState<string[]>(
+    matchedOccasion ? [matchedOccasion] : [],
+  );
   const [selectedFabrics, setSelectedFabrics] = useState<string[]>([]);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);

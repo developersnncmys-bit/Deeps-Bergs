@@ -17,6 +17,11 @@ import {
   setAttribution,
   logCreatorClick,
 } from "@/lib/creators/attribution";
+import {
+  CURATION_EVENT,
+  effectiveCuratedIds,
+} from "@/lib/creators/curation";
+import { products as allProducts } from "@/lib/mock-data";
 
 export function CreatorStorefront({
   creator,
@@ -28,6 +33,28 @@ export function CreatorStorefront({
   const [origin, setOrigin] = useState("deepsbergs.in");
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+
+  // Server-rendered `products` reflects the mock seed. Once mounted we
+  // re-resolve from the creator's self-serve curation (localStorage), so a
+  // signed-in creator sees their edit reflected immediately.
+  const [effectiveProducts, setEffectiveProducts] = useState<Product[]>(products);
+
+  useEffect(() => {
+    const byId = new Map(allProducts.map((p) => [p.id, p]));
+    const resolve = () => {
+      const ids = effectiveCuratedIds(creator.handle, creator.productIds);
+      setEffectiveProducts(
+        ids.map((id) => byId.get(id)).filter((p): p is Product => !!p),
+      );
+    };
+    resolve();
+    window.addEventListener(CURATION_EVENT, resolve);
+    window.addEventListener("storage", resolve);
+    return () => {
+      window.removeEventListener(CURATION_EVENT, resolve);
+      window.removeEventListener("storage", resolve);
+    };
+  }, [creator.handle, creator.productIds]);
 
   // Visiting the storefront directly also counts as a creator-driven touch —
   // persist attribution so any onward PDP add-to-cart stays credited to them.
@@ -138,7 +165,7 @@ export function CreatorStorefront({
               {creator.since && (
                 <Stat label="Creator since" value={String(creator.since)} />
               )}
-              <Stat label="Pieces curated" value={String(products.length)} />
+              <Stat label="Pieces curated" value={String(effectiveProducts.length)} />
             </div>
           </div>
         </div>
@@ -244,13 +271,13 @@ export function CreatorStorefront({
           </p>
         </header>
 
-        {products.length === 0 ? (
+        {effectiveProducts.length === 0 ? (
           <div className="border border-line bg-white p-10 text-center text-sm text-ink-muted">
             This creator hasn&apos;t published any pieces yet. Check back soon.
           </div>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {products.map((p) => (
+            {effectiveProducts.map((p) => (
               <CreatorProductCard
                 key={p.id}
                 product={p}

@@ -35,7 +35,7 @@ const slides: Slide[] = [
   {
     key: "him",
     label: "For him",
-    heroSrc: "/images/him/him1.png",
+    heroSrc: "/images/category/sherwanis.png",
     heroAlt: "For him — signature edit",
     heroHref: "/s/wedding?for=him",
     textEyebrow: "This week · For him",

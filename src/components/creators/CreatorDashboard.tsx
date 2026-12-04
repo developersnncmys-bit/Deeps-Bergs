@@ -10,10 +10,20 @@ import {
   TbExternalLink,
   TbArrowUpRight,
 } from "react-icons/tb";
-import type { Creator, Order } from "@/lib/types";
+import type { Creator, Order, Product } from "@/lib/types";
 import { formatINR, formatDate } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { loadApplications } from "@/lib/creators/applications";
+import { products as allProducts } from "@/lib/mock-data";
+import {
+  CURATION_EVENT,
+  effectiveCuratedIds,
+  resetCurated,
+  toggleCurated,
+  moveCurated,
+  saveCuratedIds,
+} from "@/lib/creators/curation";
+import { TbChevronUp, TbChevronDown, TbTrash, TbRotate2 } from "react-icons/tb";
 import {
   buildOrderCsv,
   commissionFor,
@@ -26,7 +36,7 @@ import {
   type PayoutRow,
 } from "@/lib/creators/dashboard";
 
-type Tab = "overview" | "orders" | "payouts" | "links";
+type Tab = "overview" | "orders" | "payouts" | "links" | "edit";
 type Window = 7 | 30 | 90;
 
 const TABS: { id: Tab; label: string }[] = [
@@ -34,6 +44,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "orders", label: "Orders & Rentals" },
   { id: "payouts", label: "Payouts" },
   { id: "links", label: "Links & Codes" },
+  { id: "edit", label: "My Edit" },
 ];
 
 export function CreatorDashboard({ creator: creatorProp }: { creator: Creator }) {
@@ -202,8 +213,10 @@ export function CreatorDashboard({ creator: creatorProp }: { creator: Creator })
           <OrdersTab creator={creator} orders={orders} />
         ) : tab === "payouts" ? (
           <PayoutsTab payouts={payouts} />
+        ) : tab === "links" ? (
+          <LinksTab creator={creator} origin={origin} />
         ) : (
-          <LinksTab creator={creator} affiliateLink={affiliateLink} />
+          <EditTab creator={creator} origin={origin} />
         )}
       </section>
     </div>
@@ -560,108 +573,587 @@ function PayoutsTab({ payouts }: { payouts: PayoutRow[] }) {
 
 function LinksTab({
   creator,
-  affiliateLink,
+  origin,
 }: {
   creator: Creator;
-  affiliateLink: string;
+  origin: string;
 }) {
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
+  // Three link shapes per SOW B03:
+  //   1. Storefront: .../creators/<handle>  — lands on the creator's curated
+  //      edit; attribution is the creator's handle.
+  //   2. Homepage affiliate: .../?ref=<handle> — any page, any product; the
+  //      30-day last-click window credits the creator.
+  //   3. Per-product affiliate: .../p/<slug>?ref=<handle> — one link per
+  //      product the creator has chosen to promote.
+  const storefrontLink = `https://${origin}/creators/${creator.handle}`;
+  const homepageLink = `https://${origin}/?ref=${creator.handle}`;
 
-  const copy = async (text: string, which: "link" | "code") => {
+  // Creator's curated catalogue, resolved from mock data. Prefer the
+  // creator's self-serve curation (localStorage) over the mock seed so the
+  // Links tab stays in sync with what's actually on the storefront.
+  const byId = useMemo(() => new Map(allProducts.map((p) => [p.id, p])), []);
+  const [curatedIds, setCuratedIds] = useState<string[]>(creator.productIds);
+
+  useEffect(() => {
+    const refresh = () =>
+      setCuratedIds(effectiveCuratedIds(creator.handle, creator.productIds));
+    refresh();
+    window.addEventListener(CURATION_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(CURATION_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [creator.handle, creator.productIds]);
+
+  const curated = useMemo(
+    () =>
+      curatedIds
+        .map((id) => byId.get(id))
+        .filter((p): p is Product => Boolean(p)),
+    [curatedIds, byId],
+  );
+
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copy = async (text: string, key: string) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
       /* noop */
     }
-    if (which === "link") {
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 1600);
-    } else {
-      setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 1600);
-    }
+    setCopiedKey(key);
+    setTimeout(
+      () => setCopiedKey((c) => (c === key ? null : c)),
+      1600,
+    );
   };
 
+  const productLink = (slug: string) =>
+    `https://${origin}/p/${slug}?ref=${creator.handle}`;
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <header>
-        <h2 className="font-serif text-xl text-ink">Your links & codes</h2>
+        <h2 className="font-serif text-xl text-ink">Your links &amp; codes</h2>
         <p className="mt-1 text-sm text-ink-muted">
           Share these anywhere — Instagram bio, reels, stories, YouTube
           descriptions. Attribution window is 30 days from last click.
         </p>
       </header>
 
+      {/* ─── Row 1: Discount code + Storefront link ─── */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="border border-line bg-white p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-ink-muted">
-            Discount code
-          </p>
-          <p className="mt-2 font-serif text-2xl text-ink">{creator.code}</p>
-          <p className="mt-1 text-xs text-ink-muted">
-            10% off for your audience, 100% attributable to you.
-          </p>
-          <button
-            type="button"
-            onClick={() => copy(creator.code, "code")}
-            className="mt-4 inline-flex h-9 items-center gap-2 border border-line-strong px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-surface"
-          >
-            {copiedCode ? (
-              <>
-                <TbCheck size={14} /> Copied
-              </>
-            ) : (
-              <>
-                <TbCopy size={14} /> Copy code
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className="border border-line bg-white p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-ink-muted">
-            Affiliate link
-          </p>
-          <p className="mt-2 break-all text-sm text-ink">{affiliateLink}</p>
-          <p className="mt-1 text-xs text-ink-muted">
-            Lands on the homepage with your attribution captured for 30 days.
-          </p>
-          <button
-            type="button"
-            onClick={() => copy(affiliateLink, "link")}
-            className="mt-4 inline-flex h-9 items-center gap-2 border border-line-strong px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-surface"
-          >
-            {copiedLink ? (
-              <>
-                <TbCheck size={14} /> Copied
-              </>
-            ) : (
-              <>
-                <TbCopy size={14} /> Copy link
-              </>
-            )}
-          </button>
-        </div>
+        <LinkCard
+          eyebrow="Discount code"
+          value={creator.code}
+          valueFont="mono"
+          help="10% off for your audience, 100% attributable to you."
+          copied={copiedKey === "code"}
+          onCopy={() => copy(creator.code, "code")}
+          copyLabel="Copy code"
+        />
+        <LinkCard
+          eyebrow="Storefront link"
+          value={storefrontLink}
+          help="Lands on your curated edit. Every click + purchase is yours."
+          copied={copiedKey === "storefront"}
+          onCopy={() => copy(storefrontLink, "storefront")}
+          action={
+            <Link
+              href={`/creators/${creator.handle}`}
+              className="inline-flex h-9 items-center gap-2 border border-line-strong px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-surface"
+            >
+              <TbArrowUpRight size={14} /> Open
+            </Link>
+          }
+        />
       </div>
 
-      <div className="border border-line bg-white p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-ink-muted">
-          Product-level deep links
-        </p>
+      {/* ─── Row 2: Homepage affiliate link ─── */}
+      <LinkCard
+        eyebrow="Homepage affiliate link"
+        value={homepageLink}
+        help="Lands on the homepage with your attribution captured for 30 days — use this when you aren't promoting a specific piece."
+        copied={copiedKey === "homepage"}
+        onCopy={() => copy(homepageLink, "homepage")}
+      />
+
+      {/* ─── Row 3: Per-product affiliate links ─── */}
+      <div className="border border-line bg-white">
+        <header className="flex flex-wrap items-end justify-between gap-2 border-b border-line px-5 py-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-ink-muted">
+              Product affiliate links
+            </p>
+            <p className="mt-1 text-sm text-ink">
+              One tracking link per piece you&apos;ve curated.
+            </p>
+          </div>
+          <span className="text-[11px] text-ink-muted">
+            {curated.length} {curated.length === 1 ? "piece" : "pieces"}
+          </span>
+        </header>
+
+        {curated.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <p className="text-sm text-ink-muted">
+              You haven&apos;t curated any pieces yet. Ask the admin to add
+              products to your edit, and tracked links will appear here.
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line">
+            {curated.map((p) => {
+              const link = productLink(p.slug);
+              const copied = copiedKey === `p-${p.id}`;
+              return (
+                <li
+                  key={p.id}
+                  className="flex flex-wrap items-center gap-4 px-5 py-4"
+                >
+                  <div className="relative h-16 w-14 shrink-0 overflow-hidden bg-surface">
+                    <Image
+                      src={p.images[0]}
+                      alt={p.name}
+                      fill
+                      sizes="56px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {p.name}
+                    </p>
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-ink-muted">
+                      {link}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/p/${p.slug}`}
+                      className="inline-flex h-9 items-center gap-1 border border-line-strong px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted transition-colors hover:border-ink hover:text-ink"
+                      aria-label={`Open ${p.name}`}
+                    >
+                      <TbArrowUpRight size={13} />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => copy(link, `p-${p.id}`)}
+                      className="inline-flex h-9 items-center gap-2 bg-ink px-3 text-[11px] font-bold uppercase tracking-[0.2em] text-white transition-colors hover:bg-[#2a2a2a]"
+                    >
+                      {copied ? (
+                        <>
+                          <TbCheck size={13} /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <TbCopy size={13} /> Copy link
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {/* ─── Footer note ─── */}
+      <p className="text-xs text-ink-muted">
+        Any URL on the site works — just append{" "}
+        <code className="rounded bg-surface px-1.5 py-0.5 text-[11px]">
+          ?ref={creator.handle}
+        </code>{" "}
+        and clicks are credited to you for 30 days.
+      </p>
+    </div>
+  );
+}
+
+function LinkCard({
+  eyebrow,
+  value,
+  valueFont = "sans",
+  help,
+  copied,
+  onCopy,
+  copyLabel = "Copy link",
+  action,
+}: {
+  eyebrow: string;
+  value: string;
+  valueFont?: "sans" | "mono";
+  help: string;
+  copied: boolean;
+  onCopy: () => void;
+  copyLabel?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="border border-line bg-white p-5">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-ink-muted">
+        {eyebrow}
+      </p>
+      <p
+        className={
+          "mt-2 break-all text-sm text-ink " +
+          (valueFont === "mono" ? "font-mono text-base" : "")
+        }
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-ink-muted">{help}</p>
+      <div className="mt-4 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onCopy}
+          className="inline-flex h-9 items-center gap-2 bg-ink px-3 text-[11px] font-bold uppercase tracking-[0.2em] text-white transition-colors hover:bg-[#2a2a2a]"
+        >
+          {copied ? (
+            <>
+              <TbCheck size={14} /> Copied
+            </>
+          ) : (
+            <>
+              <TbCopy size={14} /> {copyLabel}
+            </>
+          )}
+        </button>
+        {action}
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────── My Edit (self-serve curation) ─────────────── */
+
+// Price label that handles buy, rent, and both — rent-only pieces have no
+// `price` so we fall back to the cheapest rental duration.
+function priceLabel(p: Product): string {
+  if (p.price != null) return formatINR(p.price);
+  const cheapest = p.rentalPricing?.[0]?.price;
+  if (cheapest != null) return `Rent from ${formatINR(cheapest)}`;
+  return "Price on request";
+}
+
+function EditTab({ creator, origin }: { creator: Creator; origin: string }) {
+  // Build a map once — we use it to resolve productIds → full Product.
+  const byId = useMemo(
+    () => new Map(allProducts.map((p) => [p.id, p])),
+    [],
+  );
+
+  // Curated ids live in localStorage, keyed by handle. We re-read on
+  // cross-tab/context changes so updates from the same user in another
+  // window stay in sync.
+  const seed = creator.productIds;
+  const [curatedIds, setCuratedIds] = useState<string[]>(seed);
+
+  useEffect(() => {
+    const refresh = () => setCuratedIds(effectiveCuratedIds(creator.handle, seed));
+    refresh();
+    window.addEventListener(CURATION_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(CURATION_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [creator.handle, seed]);
+
+  const curatedSet = useMemo(() => new Set(curatedIds), [curatedIds]);
+  const curatedProducts = useMemo(
+    () => curatedIds.map((id) => byId.get(id)).filter((p): p is Product => !!p),
+    [curatedIds, byId],
+  );
+
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "unpicked">("all");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return allProducts.filter((p) => {
+      if (filter === "unpicked" && curatedSet.has(p.id)) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        (p.brand ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [query, filter, curatedSet]);
+
+  const onToggle = (productId: string) => {
+    const next = toggleCurated(creator.handle, productId, seed);
+    setCuratedIds(next);
+  };
+
+  const onMove = (from: number, to: number) => {
+    const next = moveCurated(creator.handle, from, to, seed);
+    setCuratedIds(next);
+  };
+
+  const onReset = () => {
+    if (!window.confirm("Reset your edit back to the admin-curated list?")) return;
+    resetCurated(creator.handle);
+    setCuratedIds(seed);
+  };
+
+  const onClear = () => {
+    if (!window.confirm("Remove every piece from your edit?")) return;
+    saveCuratedIds(creator.handle, []);
+    setCuratedIds([]);
+  };
+
+  // Per-row affiliate link copy — same shape as the Links tab so the two
+  // surfaces agree on what to share.
+  const productLink = (slug: string) =>
+    `https://${origin}/p/${slug}?ref=${creator.handle}`;
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyProductLink = async (id: string, link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      /* noop */
+    }
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1600);
+  };
+
+  return (
+    <div className="flex flex-col gap-10">
+      <header>
+        <h2 className="font-serif text-xl text-ink">My Edit</h2>
         <p className="mt-1 text-sm text-ink-muted">
-          Append <code className="rounded bg-surface px-1.5 py-0.5 text-xs">?ref={creator.handle}</code>{" "}
-          to any product URL to tag that specific piece.
-        </p>
-        <div className="mt-4 flex items-center gap-2">
+          Pin pieces from the catalogue to your storefront at{" "}
           <Link
             href={`/creators/${creator.handle}`}
-            className="inline-flex h-9 items-center gap-2 bg-ink px-3 text-[11px] font-bold uppercase tracking-[0.2em] text-white transition-colors hover:bg-[#2a2a2a]"
+            className="underline underline-offset-2 hover:text-ink"
           >
-            <TbArrowUpRight size={14} /> Open my storefront
+            /creators/{creator.handle}
           </Link>
+          . The order you set here is the order shoppers see.
+        </p>
+      </header>
+
+      {/* ── Current edit ── */}
+      <section>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-ink-muted">
+              Your edit
+            </p>
+            <p className="mt-1 text-sm text-ink">
+              {curatedProducts.length}{" "}
+              {curatedProducts.length === 1 ? "piece" : "pieces"} currently on
+              your storefront
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onReset}
+              className="inline-flex h-9 items-center gap-2 border border-line-strong px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted transition-colors hover:border-ink hover:text-ink"
+            >
+              <TbRotate2 size={13} /> Reset to default
+            </button>
+            {curatedProducts.length > 0 && (
+              <button
+                type="button"
+                onClick={onClear}
+                className="inline-flex h-9 items-center gap-2 border border-line-strong px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted transition-colors hover:border-[#b91c1c] hover:text-[#b91c1c]"
+              >
+                <TbTrash size={13} /> Clear all
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+
+        {curatedProducts.length === 0 ? (
+          <div className="border border-dashed border-line-strong bg-white p-10 text-center">
+            <p className="text-sm text-ink-muted">
+              Your edit is empty. Add pieces from the catalogue below and they
+              appear instantly on your storefront.
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line border border-line bg-white">
+            {curatedProducts.map((p, i) => (
+              <li
+                key={p.id}
+                className="flex items-center gap-4 px-4 py-3"
+              >
+                <span className="w-6 text-right text-[11px] font-semibold text-ink-muted">
+                  {i + 1}
+                </span>
+                <div className="relative h-14 w-12 shrink-0 overflow-hidden bg-surface">
+                  <Image
+                    src={p.images[0]}
+                    alt={p.name}
+                    fill
+                    sizes="48px"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-ink">
+                    {p.name}
+                  </p>
+                  <p className="truncate font-mono text-[11px] text-ink-muted">
+                    /p/{p.slug}?ref={creator.handle}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => copyProductLink(p.id, productLink(p.slug))}
+                    aria-label="Copy affiliate link"
+                    className={
+                      "inline-flex h-8 items-center gap-1.5 border px-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors " +
+                      (copiedId === p.id
+                        ? "border-ink bg-ink text-white"
+                        : "border-line text-ink-muted hover:border-ink hover:text-ink")
+                    }
+                  >
+                    {copiedId === p.id ? (
+                      <>
+                        <TbCheck size={13} /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <TbCopy size={13} /> Link
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    onClick={() => onMove(i, i - 1)}
+                    aria-label="Move up"
+                    className="inline-flex h-8 w-8 items-center justify-center border border-line text-ink-muted transition-colors hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <TbChevronUp size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === curatedProducts.length - 1}
+                    onClick={() => onMove(i, i + 1)}
+                    aria-label="Move down"
+                    className="inline-flex h-8 w-8 items-center justify-center border border-line text-ink-muted transition-colors hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <TbChevronDown size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggle(p.id)}
+                    aria-label="Remove from edit"
+                    className="inline-flex h-8 w-8 items-center justify-center border border-line text-ink-muted transition-colors hover:border-[#b91c1c] hover:text-[#b91c1c]"
+                  >
+                    <TbTrash size={14} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* ── Catalogue picker ── */}
+      <section>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-ink-muted">
+              Add from catalogue
+            </p>
+            <p className="mt-1 text-sm text-ink">
+              Click any piece to add or remove it from your edit.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by name, brand, slug…"
+              className="h-9 w-56 border border-line bg-white px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none"
+            />
+            <div className="flex overflow-hidden border border-line">
+              {(["all", "unpicked"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={
+                    "h-9 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors " +
+                    (filter === f
+                      ? "bg-ink text-white"
+                      : "bg-white text-ink-muted hover:text-ink")
+                  }
+                >
+                  {f === "all" ? "All" : "Not picked"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="border border-dashed border-line-strong bg-white p-10 text-center text-sm text-ink-muted">
+            Nothing matches that search.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {filtered.map((p) => {
+              const picked = curatedSet.has(p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onToggle(p.id)}
+                  aria-pressed={picked}
+                  className={
+                    "group relative flex flex-col overflow-hidden border text-left transition-colors " +
+                    (picked
+                      ? "border-ink"
+                      : "border-line bg-white hover:border-ink")
+                  }
+                >
+                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-surface">
+                    <Image
+                      src={p.images[0]}
+                      alt={p.name}
+                      fill
+                      sizes="(min-width: 1024px) 15vw, 50vw"
+                      className="object-cover"
+                    />
+                    {picked && (
+                      <span className="absolute inset-0 bg-ink/30" />
+                    )}
+                    <span
+                      className={
+                        "absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center text-[11px] font-bold transition-colors " +
+                        (picked
+                          ? "bg-ink text-white"
+                          : "bg-white/90 text-ink-muted group-hover:bg-ink group-hover:text-white")
+                      }
+                    >
+                      {picked ? <TbCheck size={14} /> : "+"}
+                    </span>
+                  </div>
+                  <div className="px-3 py-2">
+                    <p className="truncate text-xs font-semibold text-ink">
+                      {p.name}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-ink-muted">
+                      {priceLabel(p)}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

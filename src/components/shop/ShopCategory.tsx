@@ -40,6 +40,9 @@ const WOMENS_CATS = new Set([
 ]);
 
 function getProductGender(p: Product): "Men" | "Women" | "Unisex" {
+  // Prefer the explicit field when set — lets the catalog tag products whose
+  // category alone doesn't reveal gender (activewear sets, contemporary tops).
+  if (p.gender) return p.gender;
   const isMen = p.categoryIds.some((id) => MENS_CATS.has(id));
   const isWomen = p.categoryIds.some((id) => WOMENS_CATS.has(id));
   if (isMen && !isWomen) return "Men";

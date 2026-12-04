@@ -68,6 +68,9 @@ export interface Product {
   tags?: string[];
   rating?: number;
   reviewCount?: number;
+  // Explicit gender — overrides the category-based heuristic in ShopCategory.
+  // Omit for truly unisex pieces.
+  gender?: "Men" | "Women";
 }
 
 // SOW C06 — customer-written product reviews with photos. Admin moderation
